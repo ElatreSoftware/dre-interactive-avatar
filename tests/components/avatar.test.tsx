@@ -294,9 +294,11 @@ describe("call controls", () => {
     expect(within(prompt).getByRole("button", { name: /keep talking/i })).toHaveFocus();
   });
 
-  it("is the only way out: there is no second close control", async () => {
-    await openCall();
-    expect(screen.queryByRole("button", { name: /close/i })).not.toBeInTheDocument();
+  it("has a close control that goes through the same confirmation as hanging up", async () => {
+    const session = await openCall();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog", { name: /end this call/i })).toBeInTheDocument();
+    expect(session.calls.stop).toBe(0);
   });
 
   it("keeps talking when the confirmation is dismissed", async () => {
@@ -509,5 +511,209 @@ describe("the stage has no scrim", () => {
     // Even padding on all four sides, not a one-sided margin.
     expect(backdrop.className).toMatch(/(^|\s)p-4(\s|$)/);
     expect(screen.getByRole("dialog").className).toMatch(/rounded-3xl/);
+  });
+});
+
+describe("the screen before the call (intro)", () => {
+  const intro = {
+    video: "/loop.mp4",
+    heading: "How can I help?",
+    questionsLabel: "Try asking",
+    questions: ["Where is the sterilisation protocol?", "Who do I call?"],
+    placeholder: "Ask Dr. E anything",
+    sendLabel: "Send",
+    closeLabel: "Close",
+  };
+  async function openIntro() {
+    const getUserMedia = stubMicrophone("granted");
+    renderAvatar({ intro });
+    await userEvent.click(screen.getByRole("button", { name: /start video call/i }));
+    return getUserMedia;
+  }
+  async function streamUp() {
+    await waitFor(() => expect(FakeSession.last?.calls.start).toBe(1));
+    const session = FakeSession.last!;
+    act(() => session.fire(SessionEvent.SESSION_STREAM_READY));
+    return session;
+  }
+
+  it("opens on the looping avatar and questions, without asking for the microphone or starting a call", async () => {
+    const getUserMedia = await openIntro();
+    expect(screen.getByRole("dialog")).toHaveTextContent("How can I help?");
+    expect(document.querySelector("video")).toHaveAttribute("src", "/loop.mp4");
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(FakeSession.last).toBeNull();
+  });
+
+  it("starts the call with a picked question as the first message", async () => {
+    await openIntro();
+    await userEvent.click(screen.getByRole("button", { name: "Where is the sterilisation protocol?" }));
+    const session = await streamUp();
+    await waitFor(() => expect(session.calls.userMessages).toEqual(["Where is the sterilisation protocol?"]), { timeout: 3000 });
+  });
+
+  it("starts the call with a typed message", async () => {
+    await openIntro();
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask Dr. E anything" }), "Hello there{Enter}");
+    const session = await streamUp();
+    await waitFor(() => expect(session.calls.userMessages).toEqual(["Hello there"]), { timeout: 3000 });
+  });
+
+  it("stays on the intro with a notice when the microphone is refused", async () => {
+    renderAvatar({ intro });
+    await userEvent.click(screen.getByRole("button", { name: /start video call/i }));
+    stubMicrophone("denied");
+    await userEvent.click(screen.getByRole("button", { name: "Who do I call?" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/microphone access is blocked/i);
+    expect(screen.getByRole("dialog")).toHaveTextContent("How can I help?");
+    expect(FakeSession.last).toBeNull();
+  });
+
+  it("closes back to the launcher", async () => {
+    await openIntro();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("the loop while connecting", () => {
+  it("uses the Lounge's call controls: captions on and off, and the messages", async () => {
+    stubMicrophone("granted");
+    renderAvatar({
+      intro: { video: "/loop.mp4", heading: "h", questionsLabel: "q", questions: ["Q1"], placeholder: "p", sendLabel: "s", closeLabel: "c" },
+    });
+    await userEvent.click(screen.getByRole("button", { name: /start video call/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Q1" }));
+    await waitFor(() => expect(FakeSession.last?.calls.start).toBe(1));
+    act(() => FakeSession.last!.fire(SessionEvent.SESSION_STREAM_READY));
+    for (const name of [/mute microphone/i, /stop the avatar talking/i, /turn off captions/i, /show messages/i, /end conversation/i]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    await userEvent.click(screen.getByRole("button", { name: /turn off captions/i }));
+    expect(screen.getByRole("button", { name: /turn on captions/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /show messages/i }));
+    expect(screen.getByRole("region", { name: "Transcript" })).toBeInTheDocument();
+  });
+
+  it("keeps the intro's looping film on screen until the stream is ready", async () => {
+    stubMicrophone("granted");
+    renderAvatar({
+      intro: { video: "/loop.mp4", heading: "h", questionsLabel: "q", questions: ["Q1"], placeholder: "p", sendLabel: "s", closeLabel: "c" },
+    });
+    await userEvent.click(screen.getByRole("button", { name: /start video call/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Q1" }));
+    await waitFor(() => expect(FakeSession.last?.calls.start).toBe(1));
+    expect(screen.getByTestId("avatar-loop")).toHaveAttribute("src", "/loop.mp4");
+    act(() => FakeSession.last!.fire(SessionEvent.SESSION_STREAM_READY));
+    await waitFor(() => expect(screen.queryByTestId("avatar-loop")).not.toBeInTheDocument());
+  });
+});
+
+describe("minimise and resize (embedded)", () => {
+  async function openEmbedded(onDrag = vi.fn()) {
+    const layouts: string[] = [];
+    renderAvatar({ onDrag, defaultTranscriptOpen: true, onLayoutChange: (l) => layouts.push(l) });
+    await userEvent.click(screen.getByRole("button", { name: /start video call/i }));
+    await waitFor(() => expect(FakeSession.last?.calls.start).toBe(1));
+    act(() => FakeSession.last!.fire(SessionEvent.SESSION_STREAM_READY));
+    return { layouts, onDrag };
+  }
+
+  it("opens the transcript from the start when asked", async () => {
+    await openEmbedded();
+    expect(screen.getByRole("button", { name: /hide subtitles/i })).toBeInTheDocument();
+  });
+
+  it("minimises to a player without ending the call, and comes back", async () => {
+    const { layouts } = await openEmbedded();
+    await userEvent.click(screen.getByRole("button", { name: "Minimise" }));
+    expect(layouts.at(-1)).toBe("mini");
+    expect(FakeSession.last!.calls.stop).toBe(0);
+    await userEvent.click(screen.getByRole("button", { name: "Back to the full panel" }));
+    expect(layouts.at(-1)).toBe("expanded");
+  });
+
+  it("comes back from the player without scrolling the panel's contents", async () => {
+    const { layouts } = await openEmbedded();
+    await userEvent.click(screen.getByRole("button", { name: "Minimise" }));
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    await userEvent.click(screen.getByRole("button", { name: "Back to the full panel" }));
+    expect(layouts.at(-1)).toBe("expanded");
+    const stageFocus = focus.mock.calls.find((_, i) => (focus.mock.contexts[i] as HTMLElement).getAttribute("role") === "dialog");
+    expect(stageFocus?.[0]).toEqual({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it("offers neither without an embedder to move the frame", async () => {
+    await openCall();
+    expect(screen.queryByRole("button", { name: "Minimise" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "Resize" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the transcript waits for the voice", () => {
+  it("holds the avatar's reply back until it starts saying it", async () => {
+    const session = await openCall();
+    act(() => session.fire(AgentEventsEnum.ELEVENLABS_AGENT_EVENT, { elevenlabs_event_type: "agent_response", data: { agent_response: "Open the tray procedure." } }));
+    const transcript = screen.getByRole("region", { name: "Transcript" });
+    expect(transcript).not.toHaveTextContent("Open the tray procedure.");
+    act(() => session.fire(AgentEventsEnum.AVATAR_SPEAK_STARTED));
+    await waitFor(() => expect(transcript).toHaveTextContent("Open the tray procedure."));
+  });
+});
+
+describe("the close button and a transcript that waits for the stream", () => {
+  it("keeps the transcript closed while connecting, and opens it once the avatar streams", async () => {
+    renderAvatar({ onDrag: vi.fn(), defaultTranscriptOpen: true });
+    await userEvent.click(screen.getByRole("button", { name: /start video call/i }));
+    await waitFor(() => expect(FakeSession.last?.calls.start).toBe(1));
+    expect(screen.queryByRole("region", { name: "Transcript" })).not.toBeInTheDocument();
+    act(() => FakeSession.last!.fire(SessionEvent.SESSION_STREAM_READY));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Transcript" })).toBeInTheDocument());
+  });
+
+  it("asks before ending a live call", async () => {
+    await openCall();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog", { name: "End this call?" })).toBeInTheDocument();
+  });
+
+  it("closes straight away after the call failed", async () => {
+    const session = await openCall();
+    act(() => session.fire(SessionEvent.SESSION_DISCONNECTED, "SESSION_START_FAILED"));
+    await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /start video call/i })).toBeInTheDocument());
+  });
+});
+
+describe("a new conversation after Dr. E ended the last one", () => {
+  it("starts a fresh session instead of showing the old ending", async () => {
+    const first = await openCall();
+    act(() => first.fire(SessionEvent.SESSION_DISCONNECTED, "CLIENT_INITIATED"));
+    await userEvent.click(await screen.findByRole("button", { name: /start again/i }));
+    await waitFor(() => expect(FakeSession.last).not.toBe(first));
+    expect(first.calls.stop).toBeGreaterThanOrEqual(1);
+    await waitFor(() => expect(FakeSession.last!.calls.start).toBe(1));
+  });
+});
+
+describe("the call in French", () => {
+  it("says connecting, its status and the transcript in French", async () => {
+    const { CallCopyProvider, CALL_COPY_FR } = await import("@/components/avatar/callCopy");
+    stubMicrophone("granted");
+    render(
+      <AvatarProvider config={{ avatarId: "avatar-1" }}>
+        <CallCopyProvider copy={CALL_COPY_FR}>
+          <InteractiveAvatar autoStart defaultTranscriptOpen onDrag={vi.fn()} />
+        </CallCopyProvider>
+      </AvatarProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /start video call/i }));
+    expect(await screen.findAllByText("Connexion en cours…")).not.toHaveLength(0);
+    expect(screen.getByText("Connexion", { exact: true })).toBeInTheDocument();
+    await waitFor(() => expect(FakeSession.last?.calls.start).toBe(1));
+    act(() => FakeSession.last!.fire(SessionEvent.SESSION_STREAM_READY));
+    expect(await screen.findByRole("region", { name: "Transcription" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Réduire" })).toBeInTheDocument();
   });
 });

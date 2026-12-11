@@ -1,10 +1,13 @@
 "use client";
 
+import { useCallCopy } from "./callCopy";
+
 import clsx from "clsx";
 import { MessageSender, type AvatarMessage } from "@/avatar";
 
 export function MessageBubble({ message }: { message: AvatarMessage }) {
   const isUser = message.sender === MessageSender.USER;
+  const copy = useCallCopy();
 
   return (
     <li
@@ -23,12 +26,12 @@ export function MessageBubble({ message }: { message: AvatarMessage }) {
           message.isPartial && "opacity-80",
         )}
       >
-        <span className="sr-only">{isUser ? "You said: " : "Avatar said: "}</span>
+        <span className="sr-only">{isUser ? copy.transcript.youSaid : copy.transcript.avatarSaid}</span>
         {message.message}
       </div>
 
       {message.wasInterrupted ? (
-        <span className="px-1 text-[11px] font-medium text-brand-400">Interrupted</span>
+        <span className="px-1 text-[11px] font-medium text-brand-400">{copy.transcript.interrupted}</span>
       ) : null}
     </li>
   );

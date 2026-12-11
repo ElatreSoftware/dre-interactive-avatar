@@ -28,6 +28,10 @@ model EmbedKey {
   /// Values interpolated into the ElevenLabs agent prompt.
   dynamicVariables Json?
 
+  /// The ElevenLabs agent this key talks to. Null means ELEVENLABS_AGENT_ID.
+  /// (The SDB Library Lounge uses the library's Dr. E agent.)
+  agentId String?
+
   /// When the key stops working. Null means it does not expire.
   ///
   /// Checked at lookup rather than when keys are loaded, so a key that

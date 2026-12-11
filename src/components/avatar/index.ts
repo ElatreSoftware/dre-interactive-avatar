@@ -1,6 +1,8 @@
 export { InteractiveAvatar } from "./InteractiveAvatar";
 export type { AvatarControl, InteractiveAvatarProps } from "./InteractiveAvatar";
 export { AvatarCallStage } from "./AvatarCallStage";
+export { AvatarIntro } from "./AvatarIntro";
+export type { AvatarIntroContent } from "./AvatarIntro";
 export { AvatarLauncher } from "./AvatarLauncher";
 export { AvatarVideo } from "./AvatarVideo";
 export { CallControls } from "./CallControls";

@@ -11,12 +11,21 @@ import { defineConfig } from "prisma/config";
  * any metadata. Set it when those two need to differ, and the app's
  * DATABASE_URL stays untouched.
  */
+/**
+ * `pnpm db:studio` sets PRISMA_STUDIO_TRUST_RDS and has Node trust the RDS CA bundle (NODE_EXTRA_CA_CERTS). Studio
+ * then verifies the database's certificate itself, so `sslrootcert`, which it cannot read and which made every query
+ * fail, is left out of its URL. Verification stays on.
+ */
+function studioUrl(url: string): string {
+  return process.env.PRISMA_STUDIO_TRUST_RDS ? url.replace(/[&?]sslrootcert=[^&]*/, "") : url;
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env.PRISMA_DATABASE_URL ?? process.env.DATABASE_URL ?? "",
+    url: studioUrl(process.env.PRISMA_DATABASE_URL ?? process.env.DATABASE_URL ?? ""),
   },
 });

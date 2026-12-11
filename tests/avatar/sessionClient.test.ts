@@ -56,3 +56,29 @@ describe("fetchSessionCredentials", () => {
     await expect(fetchSessionCredentials(config)).rejects.toBeInstanceOf(SessionTokenError);
   });
 });
+
+describe("an expired grant", () => {
+  it("is renewed once and the session asked for again, and the renewal is kept", async () => {
+    const { fetchSessionCredentials, resetRenewedGrants } = await import("@/avatar/sessionClient");
+    resetRenewedGrants();
+    const seen: string[] = [];
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      const grant = (init.headers as Record<string, string>)["x-embed-grant"] ?? "";
+      seen.push(`${url} ${grant}`);
+      if (url === "/api/embed/grant") return new Response(JSON.stringify({ grant: "g-fresh" }), { status: 200 });
+      if (grant === "g-old") return new Response("{}", { status: 403 });
+      return new Response(JSON.stringify({ sessionId: "s", sessionToken: "t" }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(fetchSessionCredentials({ avatarId: "a", grant: "g-old" })).resolves.toEqual({ sessionId: "s", sessionToken: "t" });
+    await fetchSessionCredentials({ avatarId: "a", grant: "g-old" });
+    expect(seen).toEqual([
+      "/api/avatar/session g-old",
+      "/api/embed/grant g-old",
+      "/api/avatar/session g-fresh",
+      "/api/avatar/session g-fresh",
+    ]);
+    vi.unstubAllGlobals();
+  });
+});

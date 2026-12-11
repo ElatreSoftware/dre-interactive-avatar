@@ -1,5 +1,7 @@
 "use client";
 
+import { useCallCopy } from "./callCopy";
+
 import clsx from "clsx";
 import { useEffect, useRef } from "react";
 import { useSession } from "@/avatar";
@@ -8,6 +10,12 @@ import { Spinner } from "@/components/ui/Spinner";
 export interface AvatarVideoProps {
   className?: string;
   poster?: string;
+  /** A looping film of the avatar, played until the stream is ready, so the picture never goes blank. */
+  loopVideo?: string;
+  /** A small player (the minimised call): the status sits lower and smaller. */
+  compact?: boolean;
+  /** Told the stream's media element, for whatever follows its sound (the live captions). */
+  onElement?: (element: HTMLVideoElement | null) => void;
 }
 
 /**
@@ -23,8 +31,9 @@ export interface AvatarVideoProps {
  * filter and no scaling transform on this element or its ancestors while the
  * call is running.
  */
-export function AvatarVideo({ className, poster }: AvatarVideoProps) {
+export function AvatarVideo({ className, poster, loopVideo, compact = false, onElement }: AvatarVideoProps) {
   const { attachElement, status, isStreamReady } = useSession();
+  const copy = useCallCopy();
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -32,6 +41,11 @@ export function AvatarVideo({ className, poster }: AvatarVideoProps) {
     if (!element) return;
     return attachElement(element);
   }, [attachElement]);
+
+  useEffect(() => {
+    onElement?.(videoRef.current);
+    return () => onElement?.(null);
+  }, [onElement]);
 
   return (
     <div className={clsx("relative isolate overflow-hidden bg-brand-950", className)}>
@@ -44,23 +58,54 @@ export function AvatarVideo({ className, poster }: AvatarVideoProps) {
         data-status={status}
         aria-label="AI avatar video"
         className={clsx(
-          "h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none",
+          "h-full w-full object-cover object-top transition-opacity duration-200 motion-reduce:transition-none",
           isStreamReady ? "opacity-100" : "opacity-0",
         )}
       />
 
-      {!isStreamReady ? (
+      {!isStreamReady && loopVideo ? (
+        <>
+          <video
+            className="absolute inset-0 h-full w-full object-cover object-top"
+            src={loopVideo}
+            poster={poster}
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-hidden="true"
+            data-testid="avatar-loop"
+          />
+          <div className={clsx("absolute inset-x-0 z-10 flex justify-center", compact ? "bottom-16" : "bottom-28")}>
+            <p
+              className={clsx(
+                "inline-flex items-center gap-2 rounded-full bg-brand-950/70 font-medium text-white ring-1 ring-white/10 backdrop-blur-md",
+                compact ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm",
+              )}
+            >
+              {status === "connecting" ? <Spinner className="h-4 w-4" /> : null}
+              {status === "connecting"
+                ? copy.video.connecting
+                : status === "ended"
+                  ? copy.video.ended
+                  : status === "error"
+                    ? copy.video.failed
+                    : copy.video.ready}
+            </p>
+          </div>
+        </>
+      ) : !isStreamReady ? (
         <div className="absolute inset-0 grid place-items-center">
           <div className="flex flex-col items-center gap-4 text-center">
             {status === "connecting" ? <Spinner className="h-7 w-7 text-white/70" /> : null}
             <p className="text-sm font-medium text-white/70">
               {status === "connecting"
-                ? "Connecting you now…"
+                ? copy.video.connecting
                 : status === "ended"
-                  ? "Call ended"
+                  ? copy.video.ended
                   : status === "error"
-                    ? "Couldn't connect"
-                    : "Ready when you are"}
+                    ? copy.video.failed
+                    : copy.video.ready}
             </p>
           </div>
         </div>

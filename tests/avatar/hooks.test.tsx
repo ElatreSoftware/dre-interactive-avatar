@@ -81,6 +81,36 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+describe("client tools", () => {
+  async function connectWith(config: AvatarConfig) {
+    renderProbe(config);
+    await userEvent.click(screen.getByText("start"));
+    await waitFor(() => expect(FakeSession.last?.calls.start).toBe(1));
+    const session = FakeSession.last!;
+    act(() => session.fire(SessionEvent.SESSION_STREAM_READY));
+    return session;
+  }
+  const call = (tool: string, id: string, parameters = {}) => ({
+    event_id: "e", event_type: "elevenlabs_agent_event",
+    elevenlabs_event_type: "client_tool_call", data: { tool_name: tool, tool_call_id: id, parameters },
+  });
+
+  it("runs the tool the agent calls and answers with its result", async () => {
+    const session = await connectWith({ avatarId: "a", clientTools: { navigate_to: ({ path }) => `opened ${String(path)}` } });
+    act(() => session.fire("elevenlabs_agent_event", call("navigate_to", "t1", { path: "/en" })));
+    await waitFor(() => expect(session.calls.toolResults).toEqual([{ toolCallId: "t1", result: "opened /en", isError: false }]));
+  });
+
+  it("answers with an error for a failing or unknown tool, so the agent is never left waiting", async () => {
+    const session = await connectWith({ avatarId: "a", clientTools: { broken: () => { throw new Error("no"); } } });
+    act(() => session.fire("elevenlabs_agent_event", call("broken", "t2")));
+    act(() => session.fire("elevenlabs_agent_event", call("missing", "t3")));
+    await waitFor(() => expect(session.calls.toolResults).toHaveLength(2));
+    expect(session.calls.toolResults[0]).toEqual({ toolCallId: "t2", result: "no", isError: true });
+    expect(session.calls.toolResults[1]).toMatchObject({ toolCallId: "t3", isError: true });
+  });
+});
+
 describe("useSession", () => {
   it("connects and reaches listening once the stream is ready", async () => {
     await connect();

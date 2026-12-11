@@ -1,3 +1,4 @@
+import { currentGrant } from "@/avatar/sessionClient";
 import { GRANT_HEADER } from "@/embed/grantHeader";
 import {
   FOOTPRINT_VERSION,
@@ -48,7 +49,7 @@ function newId(): string {
 export function createCollector(options: CollectorOptions): FootprintCollector {
   const {
     sessionKey,
-    grant,
+    grant: servedGrant,
     endpoint = DEFAULT_ENDPOINT,
     batchSize = MAX_BATCH_SIZE,
     idleFlushMs = FLUSH_AFTER_MS,
@@ -66,6 +67,8 @@ export function createCollector(options: CollectorOptions): FootprintCollector {
   }
 
   function send(events: FootprintEvent[], transport: "fetch" | "beacon", attempt = 0): void {
+    // Renewed when a call starts after the page's grant expired (sessionClient).
+    const grant = currentGrant(servedGrant);
     if (transport === "beacon" && typeof navigator !== "undefined" && navigator.sendBeacon) {
       // A beacon carries no headers, so the grant travels in the body. Not in
       // the query string: a credential in a URL ends up in access logs,

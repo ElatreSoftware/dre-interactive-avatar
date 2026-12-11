@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   isHostMessage,
+  type PageContext,
   widgetMessage,
   type WidgetLayout,
+  type DragMode,
+  type DragPhase,
   type WidgetMessage,
 } from "./protocol";
 
@@ -18,7 +21,12 @@ import {
 export interface HostHandlers {
   onOpenRequest?: () => void;
   onCloseRequest?: () => void;
+  /** The host said where the visitor is now. */
+  onContext?: (context: PageContext) => void;
 }
+
+/** How long the host has to answer a navigate before the agent hears that it did not. */
+const NAVIGATE_TIMEOUT_MS = 8_000;
 
 export interface HostBridge {
   /** The origin that framed us, learned from `event.origin` — browser-set, unforgeable. */
@@ -29,10 +37,15 @@ export interface HostBridge {
   hostViewport: { width: number; height: number } | null;
   /** Tell the host how much room the widget needs. */
   reportLayout: (layout: WidgetLayout) => void;
+  /** A move or resize the host carries out on the frame. */
+  reportDrag: (mode: DragMode, phase: DragPhase, dx: number, dy: number) => void;
   /** Tell the host the call opened or closed, for its own analytics. */
   reportOpen: (isOpen: boolean) => void;
   /** Report a failure the host may want to log. */
   reportError: (message: string) => void;
+  /** Ask the host to open one of its pages; resolves with what it says it did. */
+  /** section: the title of a part of that page to open and show (the host decides how). */
+  requestNavigate: (path: string, section?: string) => Promise<{ ok: boolean; result: string }>;
 }
 
 /**
@@ -50,6 +63,7 @@ export function useHostBridge(
   const [userId, setUserId] = useState<string | null>(null);
   const [hostViewport, setHostViewport] = useState<{ width: number; height: number } | null>(null);
   const originRef = useRef<string | null>(knownParentOrigin ?? null);
+  const pendingNavigations = useRef(new Map<string, (answer: { ok: boolean; result: string }) => void>());
 
   // Held in a ref so the listener is registered once and still calls the
   // latest handlers.
@@ -93,6 +107,24 @@ export function useHostBridge(
         case "close":
           handlersRef.current.onCloseRequest?.();
           break;
+        case "context": {
+          const raw = event.data.context;
+          if (typeof raw !== "object" || raw === null) break;
+          const context: PageContext = {};
+          for (const key of ["lang", "pageTitle", "pagePath"] as const) {
+            if (typeof raw[key] === "string") context[key] = raw[key].slice(0, 300);
+          }
+          handlersRef.current.onContext?.(context);
+          break;
+        }
+        case "navigated": {
+          const { id, ok, result } = event.data;
+          const resolve = pendingNavigations.current.get(id);
+          if (!resolve) break;
+          pendingNavigations.current.delete(id);
+          resolve({ ok: ok === true, result: typeof result === "string" ? result.slice(0, 300) : ok ? "opened" : "not opened" });
+          break;
+        }
       }
     }
 
@@ -109,6 +141,12 @@ export function useHostBridge(
     return () => window.removeEventListener("message", handle);
   }, []);
 
+  const reportDrag = useCallback(
+    (mode: DragMode, phase: DragPhase, dx: number, dy: number) =>
+      post(widgetMessage("drag", { mode, phase, dx: Math.round(dx), dy: Math.round(dy) })),
+    [post],
+  );
+
   const reportLayout = useCallback(
     (layout: WidgetLayout) => post(widgetMessage("resize", { layout })),
     [post],
@@ -124,5 +162,26 @@ export function useHostBridge(
     [post],
   );
 
-  return { parentOrigin, userId, hostViewport, reportLayout, reportOpen, reportError };
+  const requestNavigate = useCallback(
+    (path: string, section?: string) =>
+      new Promise<{ ok: boolean; result: string }>((resolve) => {
+        if (!originRef.current || window.parent === window) {
+          resolve({ ok: false, result: "Pages cannot be opened here." });
+          return;
+        }
+        const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+        const timer = setTimeout(() => {
+          pendingNavigations.current.delete(id);
+          resolve({ ok: false, result: "The page did not answer." });
+        }, NAVIGATE_TIMEOUT_MS);
+        pendingNavigations.current.set(id, (answer) => {
+          clearTimeout(timer);
+          resolve(answer);
+        });
+        post(widgetMessage("navigate", section ? { id, path, section } : { id, path }));
+      }),
+    [post],
+  );
+
+  return { parentOrigin, userId, hostViewport, reportLayout, reportDrag, reportOpen, reportError, requestNavigate };
 }

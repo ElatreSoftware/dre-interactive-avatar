@@ -110,6 +110,10 @@ group by 1, 2 order by 3 desc;
 
 ### Studio against a managed database
 
+`pnpm db:studio` handles it: it has Node trust the RDS CA bundle in `certs/` (NODE_EXTRA_CA_CERTS) and drops
+`sslrootcert`, which Studio cannot read, from Studio's URL (prisma.config.ts). Certificate verification stays on.
+Run `prisma studio` directly and you get the failure below.
+
 Prisma Studio cannot complete TLS to RDS with a custom CA. It loads nothing
 and reports "Could not load schema metadata", which reads like a permissions
 problem and is not one — the same database answers every catalog query

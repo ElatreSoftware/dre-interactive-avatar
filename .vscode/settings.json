@@ -1,0 +1,10 @@
+{
+  // Live Server (port 5500) serves the sandbox test pages and reloads them on any file change under its root.
+  // `next dev` rewrites .next/dev/logs and .next/dev/trace on every request, so with the repo as the root, starting
+  // a call reloaded the host page and cut the call a few seconds in. (Its built-in dotfile rule checks only a file's
+  // own name, so it does not keep out files inside .next.) Serving only `sandbox` keeps .next out of the watch
+  // entirely: the test page is http://localhost:5500/ (index.html) and http://localhost:5500/lounge.html.
+  // Live Server reads these when it starts: stop it and Go Live again after changing them.
+  "liveServer.settings.root": "/sandbox",
+  "liveServer.settings.ignoreFiles": [".vscode/**", "**/*.scss", "**/*.sass", "**/*.ts"]
+}

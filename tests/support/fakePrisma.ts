@@ -16,6 +16,7 @@ export interface FakeEmbedKeyRow {
   dynamicVariables: unknown;
   expiresAt: Date | null;
   maxConcurrentSessions: number | null;
+  agentId?: string | null;
 }
 
 export interface FakeActiveSessionRow {

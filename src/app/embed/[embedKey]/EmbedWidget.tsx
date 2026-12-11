@@ -1,11 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AvatarProvider } from "@/avatar";
+import { AvatarProvider, useAvatarContext } from "@/avatar";
 import type { MicrophonePermission } from "@/avatar";
 import { InteractiveAvatar, type AvatarControl } from "@/components/avatar";
 import { useHostBridge } from "@/embed/useHostBridge";
+import { withPageContext } from "@/embed/pageVariables";
+import { askDrEIntro, DR_E_POSTER, SDB_THEME } from "@/embed/askDrEIntro";
+import type { PageContext } from "@/embed/protocol";
 import { FootprintRecorder, useFootprints } from "@/telemetry";
+import { clinicianCopy, LoungeCopyProvider } from "@/components/lounge/copy";
+import { callCopyFor, CallCopyProvider } from "@/components/avatar/callCopy";
 
 export interface EmbedWidgetProps {
   embedKey: string;
@@ -30,12 +35,50 @@ export interface EmbedWidgetProps {
 const IDENTITY_GRACE_MS = 300;
 
 function newSessionKey(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  );
+}
+
+/**
+ * Tells a live call when the visitor moves to another page of the host's site,
+ * without asking anything (an ElevenLabs contextual update).
+ */
+function PageContextUpdates({ context }: { context: PageContext }) {
+  const { sessionRef, status } = useAvatarContext();
+  const isLive = status === "listening" || status === "speaking";
+  const said = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isLive || !context.pagePath) return;
+    const text = `The user is now on the page "${context.pageTitle ?? context.pagePath}" (${context.pagePath}).`;
+    if (said.current === null) {
+      // The session started with this page in its variables; only later moves are news.
+      said.current = text;
+      return;
+    }
+    if (said.current === text) return;
+    said.current = text;
+    try {
+      sessionRef.current?.sendContextualUpdate(text);
+    } catch (error) {
+      console.warn("[embed] contextual update failed", error);
+    }
+  }, [context, isLive, sessionRef]);
+  useEffect(() => {
+    if (!isLive) said.current = null;
+  }, [isLive]);
+  return null;
 }
 
 /**
  * Client half of the embed document: the widget, the bridge that tells the
  * host page how much room it needs, and the footprint collector.
+ *
+ * A host that says where the visitor is (`DreWidget.setContext`) has that page
+ * in the agent's variables (withPageContext), and the agent may open its pages
+ * through the `navigate_to` client tool, which the host answers
+ * (`DreWidget.onNavigate`).
  */
 export function EmbedWidget({
   embedKey,
@@ -47,14 +90,39 @@ export function EmbedWidget({
   recordFootprints = true,
 }: EmbedWidgetProps) {
   const control = useRef<AvatarControl>(null);
+  const [pageContext, setPageContext] = useState<PageContext>({});
   const handlers = useMemo(
     () => ({
       onOpenRequest: () => control.current?.open(),
       onCloseRequest: () => control.current?.close(),
+      onContext: (context: PageContext) => setPageContext(context),
     }),
     [],
   );
-  const { reportLayout, reportOpen, userId, hostViewport } = useHostBridge(parentOrigin, handlers);
+  const { reportLayout, reportDrag, reportOpen, userId, hostViewport, requestNavigate } = useHostBridge(
+    parentOrigin,
+    handlers,
+  );
+
+  const variables = useMemo(
+    () => withPageContext(dynamicVariables, pageContext),
+    [dynamicVariables, pageContext],
+  );
+  const intro = useMemo(() => askDrEIntro(variables), [variables]);
+  const clientTools = useMemo(
+    () => ({
+      navigate_to: async (parameters: Record<string, unknown>) => {
+        const path = typeof parameters.path === "string" ? parameters.path.trim() : "";
+        if (!/^\/[^\s]*$/.test(path))
+          return Promise.reject(new Error(`Not a page address: ${path}`));
+        const section = typeof parameters.section === "string" ? parameters.section.trim().slice(0, 200) : "";
+        const answer = await requestNavigate(path, section || undefined);
+        if (!answer.ok) throw new Error(answer.result);
+        return answer.result;
+      },
+    }),
+    [requestNavigate],
+  );
 
   const [sessionKey] = useState(newSessionKey);
 
@@ -97,17 +165,35 @@ export function EmbedWidget({
 
   return (
     <AvatarProvider
-      config={{ avatarId, embedKey, grant, dynamicVariables, greetingPrompt: "Hello" }}
+      config={{
+        avatarId,
+        embedKey,
+        grant,
+        dynamicVariables: variables,
+        clientTools,
+        greetingPrompt: variables?.lang === "fr" ? "Bonjour" : "Hello",
+      }}
       onEvent={footprints.onEvent}
     >
+      <PageContextUpdates context={pageContext} />
       <FootprintRecorder onMessages={footprints.onMessages} />
-      <InteractiveAvatar
-        title={name}
-        onLayoutChange={reportLayout}
-        onOpenChange={handleOpenChange}
-        onPermission={handlePermission}
-        controlRef={control}
-      />
+      <LoungeCopyProvider copy={clinicianCopy(variables?.lang)}>
+      <CallCopyProvider copy={callCopyFor(variables?.lang)}>
+      <div style={intro ? SDB_THEME : undefined} className="contents">
+        <InteractiveAvatar
+          title={intro?.title ?? name}
+          intro={intro ?? undefined}
+          poster={intro ? DR_E_POSTER : undefined}
+          onLayoutChange={reportLayout}
+          onDrag={reportDrag}
+          defaultTranscriptOpen={Boolean(intro)}
+          onOpenChange={handleOpenChange}
+          onPermission={handlePermission}
+          controlRef={control}
+        />
+      </div>
+      </CallCopyProvider>
+      </LoungeCopyProvider>
     </AvatarProvider>
   );
 }

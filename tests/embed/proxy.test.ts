@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 vi.mock("@/lib/db", async () => ({ prisma: (await import("../support/fakePrisma")).prisma }));
 
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 import { resetRegistryCache } from "@/embed/registry";
 import { failOnce, resetDb, seedKey } from "../support/fakePrisma";
 
@@ -63,6 +63,38 @@ describe("frame-ancestors", () => {
   it("adds localhost only outside production", async () => {
     vi.stubEnv("NODE_ENV", "development");
     await expect(csp("/embed/pk_dre_7f3a91c4")).resolves.toContain("http://localhost:*");
+  });
+});
+
+describe("the lounge", () => {
+  it("is in the proxy's matcher, so it gets a frame-ancestors header at all", () => {
+    expect(config.matcher).toContain("/lounge/:path*");
+  });
+
+  it("names the same allowed origins as the key's embed", async () => {
+    await expect(csp("/lounge/pk_dre_7f3a91c4")).resolves.toBe(
+      "frame-ancestors https://acme.example https://*.acme.example",
+    );
+  });
+
+  it.each([
+    ["unknown", "/lounge/pk_nope"],
+    ["disabled", "/lounge/pk_dre_off"],
+    ["missing", "/lounge/"],
+  ])("refuses framing for a %s key", async (_label, path) => {
+    await expect(csp(path)).resolves.toBe("frame-ancestors 'none'");
+  });
+
+  it("never sets X-Frame-Options", async () => {
+    const response = await proxy(new NextRequest("https://widget.example/lounge/pk_dre_7f3a91c4"));
+    expect(response.headers.get("x-frame-options")).toBeNull();
+    expect(response.status).toBe(200);
+  });
+
+  it("adds localhost only outside production", async () => {
+    await expect(csp("/lounge/pk_dre_7f3a91c4")).resolves.not.toContain("localhost");
+    vi.stubEnv("NODE_ENV", "development");
+    await expect(csp("/lounge/pk_dre_7f3a91c4")).resolves.toContain("http://localhost:*");
   });
 });
 

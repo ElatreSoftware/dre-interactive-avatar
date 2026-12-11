@@ -73,3 +73,49 @@ body {
 body:has([data-embed-root]) {
   background: transparent;
 }
+
+/* The lounge fills its frame, so it is opaque: a transparent lounge would show
+   whatever the customer's page has behind the iframe. */
+body:has([data-lounge-root]) {
+  background: #ffffff;
+  color: #16223a;
+}
+
+/* The SDB Library's heading face, for keys styled as the library (embed/askDrEIntro.ts, components/lounge). Loaded
+   only where a page asks for the family. */
+@font-face {
+  font-family: "SDB Crimson";
+  src: url("/fonts/CrimsonText-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "SDB Crimson";
+  src: url("/fonts/CrimsonText-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* A loading wash in the panel's own colour: a soft light band moving across (AvatarIntro while its video loads). */
+.shimmer {
+  background: linear-gradient(
+      90deg,
+      transparent 25%,
+      rgb(255 255 255 / 0.1) 50%,
+      transparent 75%
+    )
+    var(--color-brand-950);
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+  .shimmer {
+    animation: shimmer 1.4s linear infinite;
+  }
+}

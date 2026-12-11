@@ -198,3 +198,41 @@ describe("announcing itself", () => {
     expect(postMessage).not.toHaveBeenCalled();
   });
 });
+
+describe("page context and navigation", () => {
+  it("passes the host's page context on, trimmed to its known fields", () => {
+    const onContext = vi.fn();
+    renderHook(() => useHostBridge(HOST_ORIGIN, { onContext }));
+    deliver(hostMessage("context", { context: { lang: "fr", pagePath: "/fr/x", other: 1 } }));
+    expect(onContext).toHaveBeenCalledWith({ lang: "fr", pagePath: "/fr/x" });
+  });
+
+  it("asks the host to navigate and resolves with its answer", async () => {
+    const { result } = renderHook(() => useHostBridge(HOST_ORIGIN));
+    let answer: Promise<{ ok: boolean; result: string }>;
+    act(() => {
+      answer = result.current.requestNavigate("/en/workspace");
+    });
+    const request = postMessage.mock.calls.map((call) => call[0]).find((m) => m.type === "navigate");
+    expect(request).toMatchObject({ type: "navigate", path: "/en/workspace" });
+    deliver(hostMessage("navigated", { id: request.id, ok: true, result: "opened" }));
+    await expect(answer!).resolves.toEqual({ ok: true, result: "opened" });
+  });
+
+  it("gives up when the host never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useHostBridge(HOST_ORIGIN));
+      let answer: Promise<{ ok: boolean; result: string }>;
+      act(() => {
+        answer = result.current.requestNavigate("/en");
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(8_000);
+      });
+      await expect(answer!).resolves.toMatchObject({ ok: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -1,0 +1,669 @@
+/* The lounge at rest. Ported from dre-web-app's Talk to Dr. E page
+   (VideoAvatarWidget/page/TalkToDrEPage.module.scss): its type sizes, spacing,
+   radii, shadows and the glass of the button. SCSS variables became the custom
+   properties below; nesting was flattened, so there is no `sass` dependency. */
+
+.rest {
+  --ink: #16223a;
+  --body: #4a566e;
+  --muted: #5a6878;
+  --accent: #3182ce;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 40px 32px;
+  color: var(--ink);
+  font-family: var(--font-inter, Inter), system-ui, sans-serif;
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 72px;
+  width: 100%;
+  max-width: 1120px;
+  container: talk / inline-size;
+}
+
+/* ---------- Left: the name, the line, the examples ---------- */
+
+.intro {
+  display: flex;
+  flex: 1 1 460px;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.heading h1 {
+  /* Words sit in a row with a real space between them; each rises in on its own beat (delay set inline). */
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.26em;
+  margin: 0;
+  color: var(--ink);
+  font-size: 60px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  line-height: 1.02;
+}
+
+.heading p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--body);
+  font-size: 19px;
+  line-height: 1.55;
+}
+
+.word,
+.wordName {
+  display: inline-block;
+  transform-origin: 0 100%;
+}
+
+.wordName {
+  color: var(--accent);
+}
+
+/* ---------- Examples: what you can ask, and what comes of it, scrolling slowly upward ---------- */
+
+.snippets {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.snippetsLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pulse {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* The window the cards pass through: they fade in at the foot and out at the top. */
+.ticker {
+  position: relative;
+  max-width: 520px;
+  height: 380px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%);
+}
+
+.tickerTrack {
+  padding: 8px 4px 0;
+}
+
+.tickerGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0 0 14px;
+  list-style: none;
+}
+
+.snippet {
+  /* Each card has one colour of its own: a pale wash, the icon's line, and a deep shade for text on the wash. */
+  --wash: #e3eefb;
+  --line: #3182ce;
+  --deep: #1d4f8c;
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid rgba(22, 34, 58, 0.06);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(22, 34, 58, 0.06);
+}
+
+.snippet[data-tone="teal"] {
+  --wash: #ddf1f1;
+  --line: #2a9d98;
+  --deep: #155f5c;
+}
+
+.snippet[data-tone="violet"] {
+  --wash: #eee8fb;
+  --line: #7c5cd6;
+  --deep: #5b3ba6;
+}
+
+.snippet[data-tone="amber"] {
+  --wash: #fbefd9;
+  --line: #d9921c;
+  --deep: #80520a;
+}
+
+.snippet[data-tone="rose"] {
+  --wash: #fbe6ea;
+  --line: #d2506e;
+  --deep: #9c2f48;
+}
+
+.said {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.doneIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--line);
+}
+
+.doneText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.doneText b {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.doneMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.doneTag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--wash);
+  color: var(--deep);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ---------- Right: the portrait and the way in ---------- */
+
+.side {
+  display: flex;
+  flex: 1 1 440px;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Side by side with the text: the portrait starts level with the description line, under the heading. The offset
+   is the heading's one line (60px at 1.02) plus the 16px gap below it. */
+@container talk (min-width: 972px) {
+  .side {
+    align-self: flex-start;
+    margin-top: 77px;
+  }
+}
+
+.portrait {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 40px;
+  background: #f4f5f7;
+  box-shadow: 0 30px 60px rgba(22, 34, 58, 0.14);
+}
+
+.portraitVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  /* No controls and nothing to click: it is a picture that moves, and the button over it is the only way in. */
+  pointer-events: none;
+}
+
+/* Darkens the foot of the photo so the glass button reads against it. */
+.shade {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 30%;
+  background: linear-gradient(180deg, rgba(14, 20, 34, 0) 0%, rgba(14, 20, 34, 0.35) 100%);
+}
+
+/* The liquid-glass pill. A tinted, lightly blurred pane with a bright rim top and bottom, shaded inside to give it
+   thickness. Tint 0.32, as in the design. */
+.talk {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 68px;
+  padding: 0 34px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background:
+    radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 45%),
+    rgba(72, 66, 60, 0.32);
+  -webkit-backdrop-filter: blur(3px) saturate(130%) brightness(0.92);
+  backdrop-filter: blur(3px) saturate(130%) brightness(0.92);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -2px 1px rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 14px 22px -6px rgba(0, 0, 0, 0.3),
+    inset 0 -16px 24px -8px rgba(255, 255, 255, 0.14),
+    0 14px 32px rgba(10, 10, 10, 0.28),
+    0 2px 4px rgba(10, 10, 10, 0.18);
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateX(-50%);
+  transition: transform 160ms ease;
+}
+
+.talk:hover:not(:disabled) {
+  transform: translateX(-50%) translateY(-2px);
+}
+
+.talk:active:not(:disabled) {
+  transform: translateX(-50%) scale(0.98);
+}
+
+.talk:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.talk:disabled {
+  cursor: wait;
+}
+
+.talkIcon {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(
+    100% 100% at 50% 0%,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.72) 60%,
+    rgba(255, 255, 255, 0.62) 100%
+  );
+  -webkit-backdrop-filter: blur(4px) saturate(160%);
+  backdrop-filter: blur(4px) saturate(160%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 1),
+    inset 0 -2px 2px rgba(255, 255, 255, 0.6),
+    inset 0 -8px 14px -6px rgba(49, 130, 206, 0.18),
+    inset 0 6px 10px -6px rgba(0, 0, 0, 0.12),
+    0 4px 12px rgba(0, 0, 0, 0.22);
+  color: var(--accent);
+}
+
+.talkLabel {
+  position: relative;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.hint {
+  margin: 0;
+  color: var(--body);
+  font-size: 14px;
+}
+
+.problem {
+  max-width: 480px;
+  margin: 0;
+  color: #b42318;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* ---------- Narrow frames ---------- */
+
+@media (max-width: 900px) {
+  .inner {
+    gap: 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .rest {
+    padding: 24px 12px;
+  }
+
+  .heading h1 {
+    font-size: 44px;
+    letter-spacing: -1.5px;
+  }
+}
+
+@media (max-width: 480px) {
+  .talk {
+    bottom: 20px;
+    height: 60px;
+    padding-right: 26px;
+  }
+
+  .talkIcon {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+/* ---------- Motion, only for those who allow it ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .word,
+  .wordName {
+    animation: wordIn 900ms var(--ease-out) both;
+  }
+
+  .heading p {
+    animation: lineIn 600ms var(--ease-out) 900ms both;
+  }
+
+  .snippetsLabel {
+    animation: lineIn 600ms var(--ease-out) 1000ms both;
+  }
+
+  .pulse {
+    animation: pulse 2s infinite;
+  }
+
+  /* Two identical groups, moved up by exactly one of them, so the loop has no seam. Holds still while the cards pop
+     in, then sets off. Hovering holds it still to read. */
+  .tickerTrack {
+    animation: ticker 28s linear 2600ms infinite;
+  }
+
+  .ticker:hover .tickerTrack {
+    animation-play-state: paused;
+  }
+
+  /* First the cards pop in, one after another; only then does the scroll start. The second copy of the list waits
+     out of sight below, so it needs no entrance. */
+  .tickerGroup:first-child .snippet {
+    animation: cardPop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .tickerGroup:first-child .snippet:nth-child(1) { animation-delay: 1150ms; }
+  .tickerGroup:first-child .snippet:nth-child(2) { animation-delay: 1350ms; }
+  .tickerGroup:first-child .snippet:nth-child(3) { animation-delay: 1550ms; }
+  .tickerGroup:first-child .snippet:nth-child(4) { animation-delay: 1750ms; }
+  .tickerGroup:first-child .snippet:nth-child(5) { animation-delay: 1950ms; }
+  .tickerGroup:first-child .snippet:nth-child(6) { animation-delay: 2150ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .talk {
+    transition: none;
+  }
+
+  .talk:hover:not(:disabled),
+  .talk:active:not(:disabled) {
+    transform: translateX(-50%);
+  }
+}
+
+/* Each word comes up out of soft focus: it starts low, blurred and slightly tilted, then settles sharp and level. */
+@keyframes wordIn {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translateY(0.55em) rotate(4deg) scale(0.96);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes lineIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(49, 130, 206, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(49, 130, 206, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(49, 130, 206, 0);
+  }
+}
+
+@keyframes ticker {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+
+@keyframes cardPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- The SDB Library's look (copy.tsx, theme "sdb"): its paper, ink, gold and Crimson ---------- */
+
+@font-face {
+  font-family: "SDB Crimson";
+  src: url("/fonts/CrimsonText-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "SDB Crimson";
+  src: url("/fonts/CrimsonText-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+
+.rest[data-theme="sdb"] {
+  --ink: #201e32;
+  --body: #585967;
+  --muted: #585967;
+  /* The library's night blue, lifted a little so it reads as blue beside the ink. */
+  --accent: #2f2d63;
+  --sdb-blue: #2f2d63;
+  --dr-e-blue: #3182ce;
+  --sdb-night: #16152d;
+  --sdb-paper: #f8f7f3;
+  --sdb-line: #dfded4;
+  --sdb-gold: #846633;
+  --sdb-lightgold: #d9c499;
+  --sdb-serif: "SDB Crimson", Georgia, serif;
+  background: var(--sdb-paper);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+.rest[data-theme="sdb"] .heading h1 {
+  font-family: var(--sdb-serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  column-gap: 0.22em;
+}
+.rest[data-theme="sdb"] .wordName {
+  color: var(--sdb-gold);
+  font-style: italic;
+}
+.rest[data-theme="sdb"] .heading p {
+  font-size: 18px;
+  line-height: 1.5;
+}
+.rest[data-theme="sdb"] .snippetsLabel {
+  color: var(--sdb-blue);
+  letter-spacing: 0.14em;
+}
+
+/* The cards, as the library's procedure rows: white, a fine line that turns blue, the question in Crimson. */
+.rest[data-theme="sdb"] .snippet,
+.rest[data-theme="sdb"] .snippet[data-tone] {
+  --wash: #ebeaf4;
+  --line: var(--sdb-blue);
+  --deep: #1f1e37;
+  gap: 8px;
+  padding: 13px 17px;
+  border: 1px solid var(--sdb-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: none;
+}
+.rest[data-theme="sdb"] .snippet:hover {
+  border-color: var(--sdb-blue);
+}
+.rest[data-theme="sdb"] .said {
+  color: var(--ink);
+  font: 400 21px/1.2 var(--sdb-serif);
+  font-style: normal;
+}
+.rest[data-theme="sdb"] .doneIcon {
+  border-radius: 12px;
+}
+.rest[data-theme="sdb"] .doneTag {
+  border-radius: 8px;
+  letter-spacing: 0.02em;
+}
+.rest[data-theme="sdb"] .doneText b {
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* The way in keeps its liquid glass, and the portrait its rounded corners. */
+.rest[data-theme="sdb"] .portrait {
+  border-radius: 28px;
+  border: 1px solid var(--sdb-line);
+}
+.rest[data-theme="sdb"] .hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* "Powered by Dr. E Solutions", just under "Talk to Dr. E": a quiet label and the name in Crimson. */
+.credit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  align-self: flex-start;
+  margin-top: -6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.credit small {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.credit span {
+  color: var(--dr-e-blue, var(--ink));
+  font: 400 20px/1.2 var(--sdb-serif, Georgia, serif);
+}
+.credit:hover span,
+.credit:focus-visible span {
+  color: var(--dr-e-blue, var(--accent));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.credit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* "Powered by Dr. E Solutions" under the talk button: small white text, not a link. */
+.rest[data-theme="sdb"] .talk {
+  bottom: 46px;
+}
+.talkCredit {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}

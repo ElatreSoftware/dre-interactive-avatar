@@ -32,6 +32,7 @@ export class FakeSession {
     keepAlive: 0,
     userMessages: [] as string[],
     contextUpdates: [] as string[],
+    toolResults: [] as { toolCallId: string; result: string; isError?: boolean }[],
     userActivity: 0,
     devices: [] as ConstrainDOMString[],
   };
@@ -105,6 +106,10 @@ export class FakeSession {
   sendContextualUpdate(text: string) {
     if (this.sendError) throw this.sendError;
     this.calls.contextUpdates.push(text);
+  }
+  sendClientToolResult(args: { toolCallId: string; result: string; isError?: boolean }) {
+    this.calls.toolResults.push({ toolCallId: args.toolCallId, result: args.result, isError: args.isError });
+    return "evt";
   }
   sendUserActivity() {
     if (this.sendError) throw this.sendError;

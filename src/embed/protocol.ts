@@ -16,7 +16,11 @@ export const WIDGET_SOURCE = "dre-widget";
  * `notice` exists because a refused microphone prints a message beside the
  * launcher, and an 88px frame would slice it in half.
  */
-export type WidgetLayout = "collapsed" | "notice" | "expanded";
+/** mini: a call minimised to a small player the visitor can drag anywhere. */
+export type WidgetLayout = "collapsed" | "notice" | "expanded" | "mini";
+/** A drag inside the widget that the host carries out on the frame: move (the mini player) or resize (the panel). */
+export type DragMode = "move" | "resize";
+export type DragPhase = "start" | "move" | "end";
 
 export type HostMessage =
   | {
@@ -28,14 +32,29 @@ export type HostMessage =
       viewport?: { width: number; height: number };
     }
   | { source: typeof HOST_SOURCE; v: number; type: "open" }
-  | { source: typeof HOST_SOURCE; v: number; type: "close" };
+  | { source: typeof HOST_SOURCE; v: number; type: "close" }
+  /** Where the visitor is on the host's site (`DreWidget.setContext`), for the agent. */
+  | { source: typeof HOST_SOURCE; v: number; type: "context"; context: PageContext }
+  /** The answer to a `navigate`: what the host did, said to the agent as the tool's result. */
+  | { source: typeof HOST_SOURCE; v: number; type: "navigated"; id: string; ok: boolean; result: string };
+
+/** The host page the visitor is on. Every field is optional and only used when the key has that variable. */
+export interface PageContext {
+  lang?: string;
+  pageTitle?: string;
+  pagePath?: string;
+}
 
 export type WidgetMessage =
   | { source: typeof WIDGET_SOURCE; v: number; type: "ready" }
   | { source: typeof WIDGET_SOURCE; v: number; type: "resize"; layout: WidgetLayout }
+  /** dx, dy: how far the pointer has moved on screen since the drag started, in CSS pixels. */
+  | { source: typeof WIDGET_SOURCE; v: number; type: "drag"; mode: DragMode; phase: DragPhase; dx: number; dy: number }
   | { source: typeof WIDGET_SOURCE; v: number; type: "opened" }
   | { source: typeof WIDGET_SOURCE; v: number; type: "closed" }
-  | { source: typeof WIDGET_SOURCE; v: number; type: "error"; message: string };
+  | { source: typeof WIDGET_SOURCE; v: number; type: "error"; message: string }
+  /** The agent asks the host to open one of its pages (`DreWidget.onNavigate`). Answered with `navigated`. */
+  | { source: typeof WIDGET_SOURCE; v: number; type: "navigate"; id: string; path: string; section?: string };
 
 function hasEnvelope(value: unknown, source: string): value is { type: string; v: number } {
   if (typeof value !== "object" || value === null) return false;
@@ -47,8 +66,8 @@ function hasEnvelope(value: unknown, source: string): value is { type: string; v
   );
 }
 
-const HOST_TYPES = new Set(["hello", "open", "close"]);
-const WIDGET_TYPES = new Set(["ready", "resize", "opened", "closed", "error"]);
+const HOST_TYPES = new Set(["hello", "open", "close", "context", "navigated"]);
+const WIDGET_TYPES = new Set(["ready", "resize", "opened", "closed", "error", "navigate", "drag"]);
 
 export function isHostMessage(value: unknown): value is HostMessage {
   return hasEnvelope(value, HOST_SOURCE) && HOST_TYPES.has(value.type);

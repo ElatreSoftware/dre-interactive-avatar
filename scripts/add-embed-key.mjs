@@ -13,6 +13,9 @@
  * Writes to the database, which the running service re-reads within thirty
  * seconds. No restart, no file to deploy.
  *
+ * `--agent` gives the key its own ElevenLabs agent (the SDB Library Lounge: the
+ * library's Dr. E); without it the key uses ELEVENLABS_AGENT_ID.
+ *
  * `--key` reuses an existing key value instead of generating one. That is for
  * moving a customer between environments — staging to production, a local
  * database to a managed one — so their embed keeps working untouched. Do not
@@ -51,6 +54,8 @@ function die(message, hint) {
 const name = flag("name");
 const origins = flags("origin");
 const avatarId = flag("avatar", process.env.NEXT_PUBLIC_AVATAR_ID);
+// Its own ElevenLabs agent; without it, ELEVENLABS_AGENT_ID.
+const agentId = flag("agent", null);
 const dryRun = args.includes("--dry-run");
 
 const expiresRaw = flag("expires", null);
@@ -127,6 +132,7 @@ const data = {
   avatarId,
   allowedOrigins: origins,
   ...(Object.keys(dynamicVariables).length > 0 ? { dynamicVariables } : {}),
+  ...(agentId ? { agentId } : {}),
   ...(expiresAt ? { expiresAt } : {}),
   ...(maxConcurrentSessions !== null ? { maxConcurrentSessions } : {}),
 };

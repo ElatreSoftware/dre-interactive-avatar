@@ -3,7 +3,8 @@ import { findEmbedKey } from "@/embed/registry";
 import { isValidOriginPattern } from "@/embed/originMatch";
 
 /**
- * Per-key `frame-ancestors`.
+ * Per-key `frame-ancestors`, for both framed documents: the bubble
+ * (`/embed/<key>`) and the full-frame lounge (`/lounge/<key>`).
  *
  * This is the enforcement boundary for embedding: the browser refuses to
  * render the document inside any page not named here, and nothing on the
@@ -18,7 +19,7 @@ import { isValidOriginPattern } from "@/embed/originMatch";
  * that ever stops being true.
  */
 export const config = {
-  matcher: ["/", "/embed/:path*"],
+  matcher: ["/", "/embed/:path*", "/lounge/:path*"],
 };
 
 /**
@@ -82,7 +83,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const response = NextResponse.next();
 
-  // "/embed/<key>" — segments[0] is "" because the path has a leading slash.
+  // "/embed/<key>" and "/lounge/<key>" share a key, so they share an
+  // allowlist. segments[0] is "" because the path has a leading slash.
   const embedKey = request.nextUrl.pathname.split("/")[2];
 
   let ancestors: string;

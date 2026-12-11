@@ -1,1 +1,71 @@
-{"version":"0.0.1","configurations":[{"name":"dev","runtimeExecutable":"pnpm","runtimeArgs":["dev"],"port":3000}]}
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "sdb-next",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "sdb-next",
+        "run",
+        "dev",
+        "--",
+        "-H",
+        "127.0.0.1",
+        "-p",
+        "3010"
+      ],
+      "port": 3010
+    },
+    {
+      "name": "lounge-host",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5173",
+        "--bind",
+        "localhost",
+        "--directory",
+        "sandbox"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "sdb-library",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/elatreagency/SDB LIBRARY MAIN/sdb-next",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3002"
+      ],
+      "port": 3002
+    },
+    {
+      "name": "dr-e-avatar",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/elatreagency/SDB LIBRARY MAIN/dre-video-avatar",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3001"
+      ],
+      "port": 3001
+    }
+  ]
+}

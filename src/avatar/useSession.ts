@@ -11,7 +11,7 @@ export interface UseSessionResult {
   error: SessionError | null;
   /** True while a session is live or coming up. */
   isActive: boolean;
-  startSession: () => Promise<void>;
+  startSession: (options?: { firstMessage?: string }) => Promise<void>;
   stopSession: () => Promise<void>;
   /** Attach the stream to a media element; returns a detach cleanup. */
   attachElement: (element: HTMLMediaElement) => () => void;

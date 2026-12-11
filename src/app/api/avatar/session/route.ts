@@ -6,6 +6,7 @@ import { reconcileSessions } from "@/embed/reconcile";
 import { GRANT_HEADER, verifyGrant } from "@/embed/grant";
 import { sessionRateLimiter } from "@/embed/rateLimit";
 import { embedOriginAllowed, findEmbedKey, type EmbedKeyRecord } from "@/embed/registry";
+import { withPageContext } from "@/embed/pageVariables";
 import { getGrantSecret, getServerEnv } from "@/lib/env";
 
 /**
@@ -154,7 +155,8 @@ export async function POST(request: Request) {
   const avatarId = caller.record.avatarId || env.LIVEAVATAR_DEFAULT_AVATAR_ID;
   if (!avatarId) return fail(400, "No avatar id supplied or configured.");
 
-  const dynamicVariables = caller.record.dynamicVariables;
+  // The registry's variables, except the page the visitor is on, for a key that asks for it (withPageContext).
+  const dynamicVariables = withPageContext(caller.record.dynamicVariables, parsed.data.dynamicVariables);
 
   let upstream: Response;
   try {
@@ -167,13 +169,13 @@ export async function POST(request: Request) {
         mode: "LITE",
         avatar_id: avatarId,
         is_sandbox: parsed.data.isSandbox ?? false,
-        "video_settings": {
-          "quality": "high",
-          "encoding": "H264"
-        },
+        // The sharpest picture LiveAvatar offers (very_high, high, medium, low; high by default). Set when the
+        // token is minted: starting the session takes no settings.
+        video_settings: { quality: "very_high", encoding: "H264" },
         elevenlabs_agent_config: {
           secret_id: env.LIVEAVATAR_ELEVENLABS_SECRET_ID,
-          agent_id: env.ELEVENLABS_AGENT_ID,
+          // The key's own agent when it has one (the SDB Library Lounge).
+          agent_id: caller.record.agentId ?? env.ELEVENLABS_AGENT_ID,
           ...(dynamicVariables ? { dynamic_variables: dynamicVariables } : {}),
         },
       }),

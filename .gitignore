@@ -10,6 +10,7 @@ test-results/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+.env.prod
 
 # Local scratch pages for testing embeds.
 sandbox/

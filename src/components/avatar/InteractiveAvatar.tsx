@@ -1,10 +1,15 @@
 "use client";
 
+import { useCallCopy } from "./callCopy";
+
 import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { requestMicrophoneAccess, useSession } from "@/avatar";
 import type { MicrophonePermission } from "@/avatar";
 import { AvatarCallStage } from "./AvatarCallStage";
+import { AvatarIntro, type AvatarIntroContent } from "./AvatarIntro";
 import { AvatarLauncher } from "./AvatarLauncher";
+import { AvatarMiniStage } from "./AvatarMiniStage";
+import type { DragPhase } from "./usePointerDrag";
 
 export interface InteractiveAvatarProps {
   title?: string;
@@ -22,7 +27,14 @@ export interface InteractiveAvatarProps {
    * this — including for the permission notice, which is taller than the
    * launcher it sits above.
    */
-  onLayoutChange?: (layout: "collapsed" | "notice" | "expanded") => void;
+  onLayoutChange?: (layout: "collapsed" | "notice" | "expanded" | "mini") => void;
+  /**
+   * The embedder moves or resizes the frame. Given, the call can be minimised
+   * to a player dragged anywhere, and the panel gets a resize handle.
+   */
+  onDrag?: (mode: "move" | "resize", phase: DragPhase, dx: number, dy: number) => void;
+  /** Open the transcript when a call starts (it is closed by default). */
+  defaultTranscriptOpen?: boolean;
   /** The outcome of the microphone prompt — the one thing only this component sees. */
   onPermission?: (permission: MicrophonePermission) => void;
   /**
@@ -31,6 +43,12 @@ export interface InteractiveAvatarProps {
    * prompt; there is no back door that skips it.
    */
   controlRef?: Ref<AvatarControl>;
+  /**
+   * A screen before the call (AvatarIntro): the avatar on a loop, questions
+   * to start with and a message box. Opening shows it; the microphone prompt
+   * and the call wait until the visitor picks something there.
+   */
+  intro?: AvatarIntroContent;
 }
 
 export interface AvatarControl {
@@ -38,13 +56,8 @@ export interface AvatarControl {
   close: () => void;
 }
 
-const PERMISSION_NOTICE: Record<"denied" | "unavailable" | "blocked_by_embedder", string> = {
-  denied: "Microphone access is blocked. Allow it in your browser, then try again.",
-  unavailable: "We couldn't find a microphone. Plug one in and try again.",
-  // Nothing the visitor does will fix this one — it is the embedding page's
-  // iframe tag that is wrong, so the message says so rather than blaming them.
-  blocked_by_embedder: "This page hasn't allowed microphone access for the assistant.",
-};
+// The notices for a refused microphone are in callCopy (notices). "blocked_by_embedder" blames the page's iframe
+// tag, not the visitor: nothing they do will fix it.
 
 /**
  * The drop-in widget: a small corner button that opens a full avatar call.
@@ -64,45 +77,102 @@ export function InteractiveAvatar({
   onLayoutChange,
   onPermission,
   controlRef,
+  intro,
+  onDrag,
+  defaultTranscriptOpen = false,
 }: InteractiveAvatarProps) {
-  const { isActive, startSession, stopSession } = useSession();
+  const copy = useCallCopy();
+  const [isMinimized, setIsMinimized] = useState(false);
+  const onMove = useCallback((phase: DragPhase, dx: number, dy: number) => onDrag?.("move", phase, dx, dy), [onDrag]);
+  const onResize = useCallback((phase: DragPhase, dx: number, dy: number) => onDrag?.("resize", phase, dx, dy), [onDrag]);
+  const { isActive, status, startSession, stopSession } = useSession();
+  // A call that ends while minimised comes back to the full panel, where its end (or error) is shown.
+  if (isMinimized && (status === "ended" || status === "error")) setIsMinimized(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isRequesting, setIsRequesting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isIntroOpen, setIsIntroOpen] = useState(false);
 
-  const handleOpen = useCallback(async () => {
+  const handleStart = useCallback(async (firstMessage?: string) => {
     setNotice(null);
     setIsRequesting(true);
     try {
       const permission = await requestMicrophoneAccess();
       onPermission?.(permission);
       if (permission !== "granted") {
-        setNotice(PERMISSION_NOTICE[permission]);
+        setNotice(copy.notices[permission]);
         return;
       }
+      setIsIntroOpen(false);
       setIsOpen(true);
       onOpenChange?.(true);
-      if (autoStart) void startSession();
+      if (autoStart || firstMessage) void startSession(firstMessage ? { firstMessage } : undefined);
     } finally {
       setIsRequesting(false);
     }
-  }, [autoStart, onOpenChange, onPermission, startSession]);
+  }, [autoStart, copy, onOpenChange, onPermission, startSession]);
+
+  const handleOpen = useCallback(async () => {
+    if (!intro) return handleStart();
+    if (isOpen || isIntroOpen) return;
+    setNotice(null);
+    setIsIntroOpen(true);
+    onOpenChange?.(true);
+  }, [handleStart, intro, isIntroOpen, isOpen, onOpenChange]);
 
   const handleClose = useCallback(() => {
     setIsOpen(false);
+    setIsMinimized(false);
+    setIsIntroOpen(false);
+    setNotice(null);
     onOpenChange?.(false);
     if (isActive) void stopSession();
   }, [isActive, onOpenChange, stopSession]);
 
   useEffect(() => {
-    onLayoutChange?.(isOpen ? "expanded" : notice ? "notice" : "collapsed");
-  }, [isOpen, notice, onLayoutChange]);
+    onLayoutChange?.(
+      isOpen && isMinimized
+          ? "mini"
+          : isOpen || isIntroOpen
+            ? "expanded"
+            : notice
+              ? "notice"
+              : "collapsed",
+    );
+  }, [isOpen, isIntroOpen, isMinimized, notice, onLayoutChange]);
 
   useImperativeHandle(
     controlRef,
     () => ({ open: () => void handleOpen(), close: handleClose }),
     [handleOpen, handleClose],
   );
+
+  if (isIntroOpen && intro) {
+    return (
+      <AvatarIntro
+        title={title}
+        content={intro}
+        poster={poster}
+        onStart={(firstMessage) => void handleStart(firstMessage)}
+        onClose={handleClose}
+        isBusy={isRequesting}
+        notice={notice}
+      />
+    );
+  }
+
+  if (isOpen && isMinimized) {
+    return (
+      <AvatarMiniStage
+        title={title}
+        poster={poster}
+        loopVideo={intro?.video}
+        onRestore={() => setIsMinimized(false)}
+        onEnd={handleClose}
+        onMove={onDrag ? onMove : undefined}
+      />
+    );
+  }
 
   if (isOpen) {
     return (
@@ -112,6 +182,11 @@ export function InteractiveAvatar({
         allowTextInput={allowTextInput}
         showTranscript={showTranscript}
         poster={poster}
+        loopVideo={intro?.video}
+        defaultTranscriptOpen={defaultTranscriptOpen}
+        liveCaptions={Boolean(intro)}
+        onMinimize={onDrag ? () => setIsMinimized(true) : undefined}
+        onResize={onDrag ? onResize : undefined}
       />
     );
   }

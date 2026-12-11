@@ -11,7 +11,15 @@ const WIDGET_ORIGIN = "https://widget.example";
 
 declare global {
   interface Window {
-    DreWidget?: { open: () => void; close: () => void; destroy: () => void };
+    DreWidget?: {
+      open: () => void;
+      close: () => void;
+      destroy: () => void;
+      setContext?: (context: Record<string, unknown>) => void;
+      onNavigate?: (fn: ((path: string) => unknown) | null) => void;
+      hide?: () => void;
+      show?: () => void;
+    };
   }
 }
 
@@ -295,5 +303,148 @@ describe("the handshake race", () => {
       expect.objectContaining({ type: "hello", userId: "customer-42" }),
       WIDGET_ORIGIN,
     );
+  });
+});
+
+describe("page context and navigation", () => {
+  function sent(): unknown[] {
+    return vi.mocked(frame()!.contentWindow!.postMessage).mock.calls.map((call) => call[0]);
+  }
+  function ready() {
+    vi.spyOn(frame()!.contentWindow!, "postMessage");
+    fromWidget(widgetMessage("ready"));
+  }
+
+  it("says where the visitor is, and says it again when the widget announces itself", () => {
+    run();
+    window.DreWidget!.setContext!({ lang: "fr", pageTitle: "Accueil", pagePath: "/fr", extra: "dropped" });
+    ready();
+    expect(sent()).toContainEqual({
+      source: "dre-host", v: 1, type: "context",
+      context: { lang: "fr", pageTitle: "Accueil", pagePath: "/fr" },
+    });
+  });
+
+  it("answers a navigate with what the page's handler did", async () => {
+    run();
+    ready();
+    const opened: string[] = [];
+    window.DreWidget!.onNavigate!((path) => { opened.push(path); return true; });
+    fromWidget(widgetMessage("navigate", { id: "n1", path: "/en/workspace" }));
+    await vi.waitFor(() =>
+      expect(sent()).toContainEqual({ source: "dre-host", v: 1, type: "navigated", id: "n1", ok: true, result: "opened" }),
+    );
+    expect(opened).toEqual(["/en/workspace"]);
+  });
+
+  it("says no to a navigate when the page has no handler, and ignores one from elsewhere", async () => {
+    run();
+    ready();
+    fromWidget(widgetMessage("navigate", { id: "n2", path: "/en" }));
+    await vi.waitFor(() => expect(sent()).toContainEqual(expect.objectContaining({ type: "navigated", id: "n2", ok: false })));
+
+    const handler = vi.fn(() => true);
+    window.DreWidget!.onNavigate!(handler);
+    fromWidget(widgetMessage("navigate", { id: "n3", path: "/en" }), "https://evil.example");
+    await Promise.resolve();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("hides and shows the widget, ending a call on hide", () => {
+    run();
+    ready();
+    window.DreWidget!.hide!();
+    expect(frame()!.style.display).toBe("none");
+    expect(sent()).toContainEqual(expect.objectContaining({ type: "close" }));
+    window.DreWidget!.show!();
+    expect(frame()!.style.display).toBe("");
+  });
+});
+
+describe("tall panel", () => {
+  it("opens as a side panel the full height of the window with data-panel=tall", () => {
+    window.innerHeight = 1100;
+    run({ "data-panel": "tall" });
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    expect(frame()!.style.width).toBe("480px");
+    expect(frame()!.style.height).toBe("1068px");
+  });
+
+  it("shows a shimmering stand-in from open() until the panel is open", () => {
+    window.innerHeight = 1100;
+    run({ "data-panel": "tall" });
+    const standIn = document.querySelector<HTMLElement>(".dre-ph")!;
+    expect(standIn.style.display).not.toBe("block");
+    (window.DreWidget as unknown as { open: () => void }).open();
+    expect(standIn.style.display).toBe("block");
+    expect(standIn.style.height).toBe("1036px");
+    fromWidget(widgetMessage("ready"));
+    expect(standIn.style.display).toBe("block");
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    expect(standIn.style.display).toBe("none");
+  });
+});
+
+describe("no launcher", () => {
+  it("keeps the closed widget invisible with data-launcher=none, and shows it open", () => {
+    run({ "data-launcher": "none" });
+    expect(frame()!.style.visibility).toBe("hidden");
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    expect(frame()!.style.visibility).toBe("");
+    fromWidget(widgetMessage("resize", { layout: "collapsed" }));
+    expect(frame()!.style.visibility).toBe("hidden");
+  });
+
+  it("tells the page when the widget opens and closes", () => {
+    run();
+    const changes: boolean[] = [];
+    (window.DreWidget as unknown as { onOpenChange: (fn: (open: boolean) => void) => void }).onOpenChange((open) => changes.push(open));
+    fromWidget(widgetMessage("opened"));
+    fromWidget(widgetMessage("closed"));
+    expect(changes).toEqual([true, false]);
+  });
+});
+
+describe("moving and resizing", () => {
+  function place(rect: { left: number; top: number; width: number; height: number }) {
+    vi.spyOn(frame()!, "getBoundingClientRect").mockReturnValue({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top, toJSON: () => ({}) } as DOMRect);
+  }
+
+  it("moves the mini player where it is dragged, kept inside the window", () => {
+    run();
+    fromWidget(widgetMessage("resize", { layout: "mini" }));
+    expect(frame()!.style.width).toBe("232px");
+    place({ left: 1048, top: 572, width: 232, height: 328 });
+    fromWidget(widgetMessage("drag", { mode: "move", phase: "start", dx: 0, dy: 0 }));
+    fromWidget(widgetMessage("drag", { mode: "move", phase: "move", dx: -400, dy: -200 }));
+    expect(frame()!.style.left).toBe("648px");
+    expect(frame()!.style.top).toBe("372px");
+    fromWidget(widgetMessage("drag", { mode: "move", phase: "end", dx: -5000, dy: 0 }));
+    expect(frame()!.style.left).toBe("0px");
+  });
+
+  it("resizes the open panel from its top-left corner, within limits", () => {
+    run();
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    place({ left: 800, top: 140, width: 480, height: 760 });
+    fromWidget(widgetMessage("drag", { mode: "resize", phase: "start", dx: 0, dy: 0 }));
+    fromWidget(widgetMessage("drag", { mode: "resize", phase: "move", dx: -100, dy: 300 }));
+    expect(frame()!.style.width).toBe("580px");
+    expect(frame()!.style.height).toBe("480px");
+    fromWidget(widgetMessage("drag", { mode: "resize", phase: "end", dx: -100, dy: 300 }));
+    // The size it was left at is kept the next time the panel opens.
+    fromWidget(widgetMessage("resize", { layout: "collapsed" }));
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    expect(frame()!.style.width).toBe("580px");
+  });
+
+  it("puts a moved player back in the corner when the panel opens again", () => {
+    run();
+    fromWidget(widgetMessage("resize", { layout: "mini" }));
+    place({ left: 1048, top: 572, width: 232, height: 328 });
+    fromWidget(widgetMessage("drag", { mode: "move", phase: "move", dx: -100, dy: -100 }));
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    expect(frame()!.style.left).toBe("auto");
+    expect(frame()!.style.right).toBe("0px");
   });
 });

@@ -118,10 +118,23 @@ function replaceAt(
   return next;
 }
 
+/**
+ * What ElevenLabs sends as the user's turn when it heard only silence or noise: "..." (or nothing). Not something
+ * the user said, so it never becomes a bubble.
+ */
+function isSilence(text: string): boolean {
+  return /^[\s.…]*$/.test(text);
+}
+
 export function chatHistoryReducer(
   messages: AvatarMessage[],
   event: ChatHistoryEvent,
 ): AvatarMessage[] {
+  if ((event.type === "chunk" || event.type === "final") && event.sender === MessageSender.USER && isSilence(event.text)) {
+    // A partial already showing for this turn goes too.
+    const open = openMessage(messages, MessageSender.USER);
+    return open ? messages.filter((_, index) => index !== open.index) : messages;
+  }
   switch (event.type) {
     case "reset":
       return [];

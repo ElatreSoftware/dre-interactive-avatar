@@ -1,15 +1,17 @@
 "use client";
 
+import { useCallCopy } from "./callCopy";
+
 import clsx from "clsx";
 import { useSession, useVoiceChat, type SessionStatus } from "@/avatar";
 
-const COPY: Record<SessionStatus, { label: string; dot: string }> = {
-  idle: { label: "Ready", dot: "bg-white/50" },
-  connecting: { label: "Connecting", dot: "bg-amber-400 animate-pulse motion-reduce:animate-none" },
-  listening: { label: "Listening", dot: "bg-emerald-400" },
-  speaking: { label: "Speaking", dot: "bg-sky-400 animate-pulse motion-reduce:animate-none" },
-  ended: { label: "Call ended", dot: "bg-white/50" },
-  error: { label: "Problem", dot: "bg-rose-400" },
+const DOT: Record<SessionStatus, string> = {
+  idle: "bg-white/50",
+  connecting: "bg-amber-400 animate-pulse motion-reduce:animate-none",
+  listening: "bg-emerald-400",
+  speaking: "bg-sky-400 animate-pulse motion-reduce:animate-none",
+  ended: "bg-white/50",
+  error: "bg-rose-400",
 };
 
 /**
@@ -19,10 +21,12 @@ const COPY: Record<SessionStatus, { label: string; dot: string }> = {
 export function StatusPill({ className }: { className?: string }) {
   const { status } = useSession();
   const { isUserTalking } = useVoiceChat();
+  const copy = useCallCopy();
 
   // What the user is doing beats what the avatar is doing.
   const effective = isUserTalking && status !== "connecting" ? "listening" : status;
-  const { label, dot } = COPY[effective];
+  const label = copy.status[effective];
+  const dot = DOT[effective];
 
   return (
     <p
@@ -35,7 +39,7 @@ export function StatusPill({ className }: { className?: string }) {
       )}
     >
       <span aria-hidden className={clsx("h-1.5 w-1.5 rounded-full", dot)} />
-      {isUserTalking ? "Listening to you" : label}
+      {isUserTalking ? copy.listeningToYou : label}
     </p>
   );
 }

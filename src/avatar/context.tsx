@@ -58,8 +58,11 @@ export type SessionFactory = (
 ) => ElevenLabsAgentSession;
 
 // The SDK appends the livekit_url host as a path segment; /v1/sessions/start
-// rewrites that host to "livekit", giving wss://avatar.dr-e.com/livekit/rtc.
-export const LIVEKIT_URL = "wss://avatar.dr-e.com";
+// rewrites that host to "livekit". Production nginx serves
+// wss://avatar.dr-e.com/livekit/rtc. Locally `NEXT_PUBLIC_LIVEKIT_URL` points
+// at the docker nginx proxy (ws://127.0.0.1:8787) — HTTP pages cannot use wss.
+export const LIVEKIT_URL =
+  process.env.NEXT_PUBLIC_LIVEKIT_URL?.trim() || "wss://avatar.dr-e.com";
 
 const defaultSessionFactory: SessionFactory = (credentials, { startMuted }) =>
   new ElevenLabsAgentSession(credentials.sessionToken, {
@@ -84,7 +87,8 @@ export interface AvatarContextValue {
   sessionId: string | null;
   interruptionCount: number;
   config: AvatarConfig;
-  startSession: () => Promise<void>;
+  /** firstMessage: said as the user's first words instead of the greeting prompt (a question picked before the call). */
+  startSession: (options?: { firstMessage?: string }) => Promise<void>;
   stopSession: () => Promise<void>;
   attachElement: (element: HTMLMediaElement) => () => void;
   setMuted: (muted: boolean) => Promise<void>;
@@ -108,6 +112,54 @@ function toQualityLevel(quality: ConnectionQuality): ConnectionQualityLevel {
   if (quality === ConnectionQuality.GOOD) return "good";
   if (quality === ConnectionQuality.BAD) return "bad";
   return "unknown";
+}
+
+interface ClientToolCall {
+  toolName: string;
+  toolCallId: string;
+  parameters: Record<string, unknown>;
+}
+
+/** A `client_tool_call` passthrough event, flat or nested under `client_tool_call`; null for anything else. */
+export function readClientToolCall(event: unknown): ClientToolCall | null {
+  if (typeof event !== "object" || event === null) return null;
+  const payload = event as { elevenlabs_event_type?: unknown; data?: unknown };
+  if (payload.elevenlabs_event_type !== "client_tool_call") return null;
+  const outer = (typeof payload.data === "object" && payload.data !== null ? payload.data : {}) as Record<string, unknown>;
+  const data = (typeof outer.client_tool_call === "object" && outer.client_tool_call !== null
+    ? outer.client_tool_call
+    : outer) as Record<string, unknown>;
+  if (typeof data.tool_name !== "string" || typeof data.tool_call_id !== "string") return null;
+  const parameters = typeof data.parameters === "object" && data.parameters !== null ? data.parameters : {};
+  return { toolName: data.tool_name, toolCallId: data.tool_call_id, parameters: parameters as Record<string, unknown> };
+}
+
+/** Runs a client tool and always answers the agent, with the result or the reason it failed. */
+async function runClientTool(
+  session: ElevenLabsAgentSession,
+  call: ClientToolCall,
+  tools: AvatarConfig["clientTools"],
+  sourceEventId?: string,
+) {
+  const tool = tools?.[call.toolName];
+  let result: string;
+  let isError = false;
+  if (!tool) {
+    result = `The tool ${call.toolName} is not available here.`;
+    isError = true;
+  } else {
+    try {
+      result = await tool(call.parameters);
+    } catch (toolError) {
+      result = toolError instanceof Error ? toolError.message : String(toolError);
+      isError = true;
+    }
+  }
+  try {
+    session.sendClientToolResult({ toolCallId: call.toolCallId, result, isError, sourceEventId });
+  } catch (sendError) {
+    console.warn("[Avatar] could not answer the tool call", sendError);
+  }
 }
 
 const DEFAULT_TEARDOWN_AFTER_HIDDEN_MS = 60_000;
@@ -152,6 +204,7 @@ export function AvatarProvider({
   const isClosingRef = useRef(false);
   const hasEndedRef = useRef(false);
   const isConnectingRef = useRef(false);
+  const firstMessageRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const configRef = useRef(config);
@@ -234,7 +287,10 @@ export function AvatarProvider({
         applyAttach();
         setStatus((current) => (current === "connecting" ? "listening" : current));
 
-        const greeting = configRef.current.greetingPrompt;
+        const firstMessage = firstMessageRef.current;
+        firstMessageRef.current = null;
+        const greeting = firstMessage ?? configRef.current.greetingPrompt;
+        if (firstMessage) dispatchMessages({ type: "typed", text: firstMessage });
         if (greeting) {
           // Give the attached element a moment to start playback first.
           setTimeout(() => {
@@ -311,6 +367,11 @@ export function AvatarProvider({
 
       // The ElevenLabs passthrough — where interruption lives.
       session.on(AgentEventsEnum.ELEVENLABS_AGENT_EVENT, (event) => {
+        const call = readClientToolCall(event);
+        if (call) {
+          void runClientTool(session, call, configRef.current.clientTools, event.event_id);
+          return;
+        }
         const mapped = mapElevenLabsEvent(event);
         if (!mapped) return;
         dispatchMessages(mapped);
@@ -352,10 +413,14 @@ export function AvatarProvider({
     }
   }, []);
 
-  const startSession = useCallback(async () => {
+  const startSession = useCallback(async (options?: { firstMessage?: string }) => {
+    // A session that ended on its own (the agent hung up, the connection dropped) is still held: release it, or
+    // the new conversation would never start and the old "Call ended" would stay on screen.
+    if (sessionRef.current && hasEndedRef.current && !isConnectingRef.current) await teardown();
     if (isConnectingRef.current || sessionRef.current) return;
     isConnectingRef.current = true;
     isClosingRef.current = false;
+    firstMessageRef.current = options?.firstMessage?.trim() || null;
 
     dispatchMessages({ type: "reset" });
     setError(null);
@@ -400,7 +465,7 @@ export function AvatarProvider({
     } finally {
       isConnectingRef.current = false;
     }
-  }, [applyAttach, bindEvents, emit, sessionFactory]);
+  }, [applyAttach, bindEvents, emit, sessionFactory, teardown]);
 
   const stopSession = useCallback(async () => {
     await teardown();

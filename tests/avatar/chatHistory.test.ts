@@ -270,3 +270,15 @@ describe("audio tags", () => {
     expect(texts(messages)).toEqual(["hello there"]);
   });
 });
+
+describe("silence", () => {
+  it("never shows ElevenLabs' \"...\" user turn as a bubble", async () => {
+    const { chatHistoryReducer } = await import("@/avatar/chatHistory");
+    const { MessageSender } = await import("@/avatar");
+    let messages = chatHistoryReducer([], { type: "chunk", sender: MessageSender.USER, text: "..." });
+    messages = chatHistoryReducer(messages, { type: "final", sender: MessageSender.USER, text: "..." });
+    expect(messages).toEqual([]);
+    messages = chatHistoryReducer(messages, { type: "final", sender: MessageSender.USER, text: "Where is the form?" });
+    expect(messages.map((m) => m.message)).toEqual(["Where is the form?"]);
+  });
+});

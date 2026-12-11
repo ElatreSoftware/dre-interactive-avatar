@@ -131,7 +131,7 @@ describe("POST /api/avatar/session", () => {
       is_sandbox: true,
       // Asks the vendor for the best stream it will give us; the layer the
       // browser actually receives is still chosen by adaptive streaming.
-      video_settings: { quality: "high", encoding: "H264" },
+      video_settings: { quality: "very_high", encoding: "H264" },
       elevenlabs_agent_config: {
         secret_id: VALID_ENV.LIVEAVATAR_ELEVENLABS_SECRET_ID,
         agent_id: VALID_ENV.ELEVENLABS_AGENT_ID,
@@ -261,6 +261,39 @@ describe("the embed grant gate", () => {
 
     const body = JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string);
     expect(body.elevenlabs_agent_config.dynamic_variables).toEqual({ brand: "Acme" });
+  });
+
+  it("lets the page pick lang, en or fr, for a key that has a lang variable, and nothing else", async () => {
+    resetDb();
+    resetRegistryCache();
+    seedKey({ ...CUSTOMER_KEY, dynamicVariables: { surface: "lounge", lang: "en" } });
+    okUpstream();
+    const { POST } = await importRoute();
+    await POST(post({ dynamicVariables: { lang: "fr", surface: "ask_dr_e" } }, customerGrant()));
+
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string);
+    expect(body.elevenlabs_agent_config.dynamic_variables).toEqual({ surface: "lounge", lang: "fr" });
+  });
+
+  it("ignores lang for a key without one, and a lang other than en or fr", async () => {
+    okUpstream();
+    okUpstream();
+    const { POST } = await importRoute();
+    await POST(post({ dynamicVariables: { lang: "fr" } }, customerGrant()));
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string);
+    expect(body.elevenlabs_agent_config.dynamic_variables).toEqual({ brand: "Acme" });
+  });
+
+  it("uses the key's own agent when it has one", async () => {
+    resetDb();
+    resetRegistryCache();
+    seedKey({ ...CUSTOMER_KEY, agentId: "agent_library" });
+    okUpstream();
+    const { POST } = await importRoute();
+    await POST(post({}, customerGrant()));
+
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0]![1]!.body as string);
+    expect(body.elevenlabs_agent_config.agent_id).toBe("agent_library");
   });
 
   it.each([

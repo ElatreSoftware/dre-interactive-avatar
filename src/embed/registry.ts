@@ -24,6 +24,8 @@ export interface EmbedKeyRecord {
   avatarId: string;
   allowedOrigins: string[];
   dynamicVariables?: Record<string, string>;
+  /** Its ElevenLabs agent; when absent, ELEVENLABS_AGENT_ID. */
+  agentId?: string;
   /** When the key stops working. Null means never. */
   expiresAt: Date | null;
   /** Calls allowed at once. Null means no limit. */
@@ -45,6 +47,7 @@ function toRecord(row: {
   avatarId: string;
   allowedOrigins: string[];
   dynamicVariables: unknown;
+  agentId?: string | null;
   expiresAt: Date | null;
   maxConcurrentSessions: number | null;
 }): EmbedKeyRecord {
@@ -60,6 +63,7 @@ function toRecord(row: {
     avatarId: row.avatarId,
     allowedOrigins: row.allowedOrigins,
     ...(variables ? { dynamicVariables: variables } : {}),
+    ...(row.agentId ? { agentId: row.agentId } : {}),
     expiresAt: row.expiresAt,
     maxConcurrentSessions: row.maxConcurrentSessions,
   };

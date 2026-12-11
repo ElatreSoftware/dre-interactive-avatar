@@ -42,7 +42,7 @@ export function CallControls({
   // control pill in place, and the keyboard should land on the safe answer.
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (isConfirmingEnd) cancelRef.current?.focus();
+    if (isConfirmingEnd) cancelRef.current?.focus({ preventScroll: true });
   }, [isConfirmingEnd]);
 
   if (isConfirmingEnd) {

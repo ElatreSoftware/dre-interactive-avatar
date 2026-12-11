@@ -95,6 +95,12 @@ export interface AvatarConfig {
    * origin. Issued by `/embed/<key>`; required by the session route.
    */
   grant?: string;
+  /**
+   * The agent's client tools, run here when the agent calls them (a `client_tool_call` passthrough event). Each takes
+   * the call's parameters and returns the result the agent hears; a throw is reported to it as an error. A call to a
+   * tool not listed here is answered with an error, so the agent is never left waiting.
+   */
+  clientTools?: Record<string, (parameters: Record<string, unknown>) => string | Promise<string>>;
   /** Tear the session down after this many ms hidden. Defaults to 60s. 0 disables. */
   teardownAfterHiddenMs?: number;
 }
