@@ -16,11 +16,11 @@ datasource db {
 /// authorises is `allowedOrigins`, enforced by the browser through
 /// `frame-ancestors` and again when a session is minted.
 model EmbedKey {
-  id        String   @id @default(cuid())
-  key       String   @unique
-  name      String
-  enabled   Boolean  @default(true)
-  avatarId  String
+  id       String  @id @default(cuid())
+  key      String  @unique
+  name     String
+  enabled  Boolean @default(true)
+  avatarId String
 
   /// Exact origins, or one leading `*.` label: https://*.acme.example
   allowedOrigins String[]
@@ -146,4 +146,30 @@ model ActiveSession {
   @@index([embedKeyValue, deletedAt])
   @@index([deletedAt, lastSeenAt])
   @@index([sessionKey])
+}
+
+/// Someone who can sign in to the SDB Operations Library (sdb-next). The library reads this table directly; the
+/// avatar app does not use it. Only a bcrypt hash of the password is stored, never the password.
+model LibraryUser {
+  id              String    @id @default(cuid())
+  /// Stored lowercase and compared lowercase, so "Eduardo" and "eduardo" are one account.
+  username        String    @unique
+  /// Other names that also sign in to this account (lowercase), e.g. a common misspelling ("invester").
+  aliases         String[]  @default([])
+  /// Lets this account also sign in with Google: a verified Google address equal to this one (stored lowercase).
+  /// Null means password sign-in only.
+  email           String?   @unique
+  passwordHash    String
+  displayName     String?
+  /// Picture shown in the library's profile menu: a path on the library (/media/…) or an https address. Null falls
+  /// back to the Google profile picture, then to initials.
+  imageUrl        String?
+  /// Switch off to refuse sign-in without deleting the account.
+  enabled         Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  /// The latest successful sign-in, password or Google.
+  lastLoginAt     DateTime?
+  /// The sign-in before that one: what the profile menu shows as "Last sign-in".
+  previousLoginAt DateTime?
 }
