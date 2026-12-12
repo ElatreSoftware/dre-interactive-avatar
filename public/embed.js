@@ -42,6 +42,9 @@
   var position = script.getAttribute("data-position") || "bottom-right";
   // data-panel="tall": the open call is a side panel the full height of the window.
   var tallPanel = script.getAttribute("data-panel") === "tall";
+  // data-top="96": the tall panel stops this far below the top of the window, so it never covers the page's own
+  // top bar (search, language, account). The page can change it later (DreWidget.setTop).
+  var panelTop = Math.max(0, Number(script.getAttribute("data-top")) || 0);
   // data-launcher="none": no corner button; the page opens the widget itself (DreWidget.open).
   var noLauncher = script.getAttribute("data-launcher") === "none";
   var openChangeHandler = null;
@@ -91,8 +94,25 @@
     return Math.max(low, Math.min(high, value));
   }
 
+  // The tall panel's frame: from panelTop (less the panel's own 16px inset) to the bottom of the window.
+  function tallHeight(viewportHeight) {
+    return panelTop ? Math.max(MIN_PANEL.height, viewportHeight - Math.max(0, panelTop - 16)) : viewportHeight - 32;
+  }
+
   function applyLayout(layout) {
+    var previous = currentLayout;
     currentLayout = LAYOUTS[layout] ? layout : "collapsed";
+    // Opening and closing: the frame takes its new size at once, because the panel inside animates itself in and
+    // out. Growing the frame at the same time made the panel jump. Only moves between open sizes are animated.
+    var snap = !dragOrigin && previous !== currentLayout && (previous === "collapsed" || currentLayout === "collapsed");
+    if (snap) {
+      iframe.style.transition = "none";
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          if (!dragOrigin) iframe.style.transition = TRANSITION;
+        });
+      });
+    }
     var size = LAYOUTS[currentLayout];
     var width = size.width;
     var height = size.height;
@@ -109,7 +129,7 @@
         height = clamp(customSize.height, MIN_PANEL.height, viewportHeight - 16);
       } else {
         width = Math.min(width, viewportWidth - 32);
-        height = tallPanel ? viewportHeight - 32 : Math.min(height, viewportHeight - 32);
+        height = tallPanel ? tallHeight(viewportHeight) : Math.min(height, viewportHeight - 32);
       }
     }
 
@@ -133,7 +153,8 @@
   function showPlaceholder() {
     if (!placeholder) return;
     if (!awaitingPanel) {
-      placeholder.style.display = "none";
+      // Faded out, not dropped, so the panel appears from under it rather than after a blink of the page.
+      placeholder.style.opacity = "0";
       return;
     }
     // The open panel's size (applyLayout, "expanded").
@@ -141,7 +162,7 @@
     var viewportHeight = window.innerHeight || 760;
     var small = viewportWidth < 640 || viewportHeight < 640;
     var width = small && viewportWidth < 640 ? viewportWidth : Math.min(customSize ? customSize.width : 480, viewportWidth - 32);
-    var height = small && viewportHeight < 640 ? viewportHeight : customSize ? Math.min(customSize.height, viewportHeight - 16) : viewportHeight - 32;
+    var height = small && viewportHeight < 640 ? viewportHeight : customSize ? Math.min(customSize.height, viewportHeight - 16) : tallHeight(viewportHeight);
     // The panel sits 16px inside the frame (AvatarIntro).
     placeInCorner(placeholder.style);
     var vertical = position.indexOf("top") === 0 ? "top" : "bottom";
@@ -150,14 +171,14 @@
     placeholder.style[horizontal] = "16px";
     placeholder.style.width = Math.max(0, width - 32) + "px";
     placeholder.style.height = Math.max(0, height - 32) + "px";
-    placeholder.style.display = "block";
+    placeholder.style.opacity = "1";
   }
 
   function makePlaceholder() {
     var css = document.createElement("style");
     css.textContent =
       "@keyframes dre-shimmer{from{background-position:150% 0}to{background-position:-50% 0}}" +
-      ".dre-ph{position:fixed;z-index:2147483001;display:none;box-sizing:border-box;overflow:hidden;" +
+      ".dre-ph{position:fixed;z-index:2147483001;opacity:0;transition:opacity 200ms ease;box-sizing:border-box;overflow:hidden;" +
       "border-radius:24px;background:#16152d;box-shadow:0 25px 50px -12px rgba(0,0,0,.35);pointer-events:none}" +
       ".dre-ph i{position:absolute;display:block;border-radius:16px;background:linear-gradient(90deg," +
       "rgba(255,255,255,.06) 25%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.06) 75%);background-size:200% 100%;" +
@@ -375,7 +396,9 @@
 
     window.DreWidget = {
       open: function () {
-        if (currentLayout === "collapsed") {
+        // The stand-in only while the frame is still loading: once it is ready the panel opens at once, and a
+        // full-size navy block flashing before it was the glitch.
+        if (currentLayout === "collapsed" && !isReady) {
           awaitingPanel = true;
           showPlaceholder();
           // Never left up if the frame cannot load at all.
@@ -390,6 +413,13 @@
         awaitingPanel = false;
         showPlaceholder();
         request("close");
+      },
+      /** Where the tall panel starts, in pixels from the top of the window (data-top). */
+      setTop: function (top) {
+        var value = Math.max(0, Number(top) || 0);
+        if (value === panelTop) return;
+        panelTop = value;
+        if (currentLayout === "expanded") applyLayout("expanded");
       },
       /** Where the visitor is: { lang, pageTitle, pagePath }. Used only by keys that ask for it. */
       setContext: function (context) {

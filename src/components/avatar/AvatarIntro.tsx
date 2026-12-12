@@ -26,6 +26,8 @@ export interface AvatarIntroProps {
   onClose: () => void;
   isBusy?: boolean;
   notice?: string | null;
+  /** Closing: plays the exit animation. */
+  isLeaving?: boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ export function AvatarIntro({
   onClose,
   isBusy = false,
   notice,
+  isLeaving = false,
 }: AvatarIntroProps) {
   const [text, setText] = useState("");
   const [isVideoReady, setIsVideoReady] = useState(false);
@@ -69,7 +72,7 @@ export function AvatarIntro({
         role="dialog"
         aria-label={title}
         aria-busy={isBusy || undefined}
-        className="relative flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-brand-950 shadow-2xl ring-1 ring-brand-900/10 animate-stage-in focus-visible:outline-2 focus-visible:outline-brand-500"
+        className={`relative flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-brand-950 shadow-2xl ring-1 ring-brand-900/10 ${isLeaving ? "animate-stage-out" : "animate-stage-in"} focus-visible:outline-2 focus-visible:outline-brand-500`}
       >
         <video
           className="absolute inset-0 h-full w-full object-cover"

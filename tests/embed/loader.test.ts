@@ -370,18 +370,42 @@ describe("tall panel", () => {
     expect(frame()!.style.height).toBe("1068px");
   });
 
-  it("shows a shimmering stand-in from open() until the panel is open", () => {
+  it("shows a shimmering stand-in from open() until the panel is open, while the frame is loading", () => {
     window.innerHeight = 1100;
     run({ "data-panel": "tall" });
     const standIn = document.querySelector<HTMLElement>(".dre-ph")!;
-    expect(standIn.style.display).not.toBe("block");
+    expect(standIn.style.opacity).not.toBe("1");
     (window.DreWidget as unknown as { open: () => void }).open();
-    expect(standIn.style.display).toBe("block");
+    expect(standIn.style.opacity).toBe("1");
     expect(standIn.style.height).toBe("1036px");
     fromWidget(widgetMessage("ready"));
-    expect(standIn.style.display).toBe("block");
+    expect(standIn.style.opacity).toBe("1");
     fromWidget(widgetMessage("resize", { layout: "expanded" }));
-    expect(standIn.style.display).toBe("none");
+    expect(standIn.style.opacity).toBe("0");
+  });
+
+  it("shows no stand-in once the frame is ready: the panel opens at once", () => {
+    run({ "data-panel": "tall" });
+    fromWidget(widgetMessage("ready"));
+    const standIn = document.querySelector<HTMLElement>(".dre-ph")!;
+    (window.DreWidget as unknown as { open: () => void }).open();
+    expect(standIn.style.opacity).not.toBe("1");
+  });
+
+  it("opens and closes the frame at once, without growing it", () => {
+    run({ "data-panel": "tall" });
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    expect(frame()!.style.transition).toBe("none");
+  });
+
+  it("stops the tall panel below the page's top bar (data-top, setTop)", () => {
+    window.innerHeight = 1100;
+    run({ "data-panel": "tall", "data-top": "96" });
+    fromWidget(widgetMessage("resize", { layout: "expanded" }));
+    // The panel sits 16px inside the frame, so its top is at 96px.
+    expect(frame()!.style.height).toBe(1100 - 80 + "px");
+    (window.DreWidget as unknown as { setTop: (top: number) => void }).setTop(0);
+    expect(frame()!.style.height).toBe(1100 - 32 + "px");
   });
 });
 

@@ -572,7 +572,8 @@ describe("the screen before the call (intro)", () => {
   it("closes back to the launcher", async () => {
     await openIntro();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // It plays its exit animation first, then closes.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 

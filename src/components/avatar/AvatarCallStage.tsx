@@ -24,6 +24,8 @@ const LEAVE_ANIMATION_MS = 220;
 export interface AvatarCallStageProps {
   title: string;
   onClose: () => void;
+  /** Closed from outside (the page or the host): plays the exit animation. */
+  isLeaving?: boolean;
   allowTextInput?: boolean;
   showTranscript?: boolean;
   poster?: string;
@@ -62,6 +64,7 @@ export function AvatarCallStage({
   onMinimize,
   onResize,
   liveCaptions = false,
+  isLeaving: isClosingFromOutside = false,
 }: AvatarCallStageProps) {
   const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null);
   const resizeDrag = usePointerDrag(onResize);
@@ -167,7 +170,7 @@ export function AvatarCallStage({
         aria-label={title}
         className={clsx(
           "relative flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-surface shadow-2xl ring-1 ring-brand-900/10 focus-visible:outline-2 focus-visible:outline-brand-500 md:flex-row",
-          isLeaving ? "animate-stage-out" : "animate-stage-in",
+          isLeaving || isClosingFromOutside ? "animate-stage-out" : "animate-stage-in",
         )}
       >
         {onResize ? (

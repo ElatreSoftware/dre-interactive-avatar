@@ -2,7 +2,7 @@
 
 import { useCallCopy } from "./callCopy";
 
-import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { requestMicrophoneAccess, useSession } from "@/avatar";
 import type { MicrophonePermission } from "@/avatar";
 import { AvatarCallStage } from "./AvatarCallStage";
@@ -65,6 +65,9 @@ export interface AvatarControl {
  * Permission is settled before the stage opens, so the user never watches a
  * call spin up only to die on a prompt they haven't answered yet.
  */
+/** Matches `stage-out` in globals.css. */
+const LEAVE_ANIMATION_MS = 220;
+
 export function InteractiveAvatar({
   title = "AI Assistant",
   autoStart = true,
@@ -129,6 +132,28 @@ export function InteractiveAvatar({
     if (isActive) void stopSession();
   }, [isActive, onOpenChange, stopSession]);
 
+  // Closing from the intro's own close button or from the page (DreWidget.close): the panel plays its exit
+  // animation (stage-out, 220ms) first, then the frame collapses, instead of the panel vanishing at once.
+  const [isLeaving, setIsLeaving] = useState(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeSmoothly = useCallback(() => {
+    if (leaveTimer.current) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || isMinimized || !(isOpen || isIntroOpen)) {
+      handleClose();
+      return;
+    }
+    setIsLeaving(true);
+    leaveTimer.current = setTimeout(() => {
+      leaveTimer.current = null;
+      setIsLeaving(false);
+      handleClose();
+    }, LEAVE_ANIMATION_MS);
+  }, [handleClose, isIntroOpen, isMinimized, isOpen]);
+  useEffect(() => () => {
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+  }, []);
+
   useEffect(() => {
     onLayoutChange?.(
       isOpen && isMinimized
@@ -143,8 +168,20 @@ export function InteractiveAvatar({
 
   useImperativeHandle(
     controlRef,
-    () => ({ open: () => void handleOpen(), close: handleClose }),
-    [handleOpen, handleClose],
+    () => ({
+      open: () => {
+        // Asked to open while still closing: stay open instead of closing and then opening again.
+        if (leaveTimer.current) {
+          clearTimeout(leaveTimer.current);
+          leaveTimer.current = null;
+          setIsLeaving(false);
+          return;
+        }
+        void handleOpen();
+      },
+      close: closeSmoothly,
+    }),
+    [handleOpen, closeSmoothly],
   );
 
   if (isIntroOpen && intro) {
@@ -154,7 +191,8 @@ export function InteractiveAvatar({
         content={intro}
         poster={poster}
         onStart={(firstMessage) => void handleStart(firstMessage)}
-        onClose={handleClose}
+        onClose={closeSmoothly}
+        isLeaving={isLeaving}
         isBusy={isRequesting}
         notice={notice}
       />
@@ -179,6 +217,7 @@ export function InteractiveAvatar({
       <AvatarCallStage
         title={title}
         onClose={handleClose}
+        isLeaving={isLeaving}
         allowTextInput={allowTextInput}
         showTranscript={showTranscript}
         poster={poster}
