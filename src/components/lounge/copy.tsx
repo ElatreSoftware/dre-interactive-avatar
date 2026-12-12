@@ -30,6 +30,8 @@ export interface LoungeCopy {
   close: string;
   hint: string;
   permission: { denied: string; unavailable: string; blocked_by_embedder: string };
+  /** Another tab of the site already has a call with Dr. E going (avatar/oneCall). */
+  busy: string;
   stage: { connecting: string; ended: string; failed: string; ready: string; live: string };
   status: { idle: string; connecting: string; listening: string; speaking: string; ended: string; error: string; userTalking: string };
   controls: {
@@ -66,6 +68,7 @@ const patient: LoungeCopy = {
     unavailable: "We couldn't find a microphone. Plug one in and try again.",
     blocked_by_embedder: "This page hasn't allowed microphone access.",
   },
+  busy: "You're already in a call with Dr. E in another tab. Carry on there, or end that call first.",
   stage: { connecting: "Connecting you now…", ended: "Call ended", failed: "Couldn't connect", ready: "Ready when you are", live: "Dr. E, live" },
   status: {
     idle: "Ready", connecting: "Connecting", listening: "Listening", speaking: "Speaking",
@@ -143,6 +146,7 @@ const clinicianFr: LoungeCopy = {
     unavailable: "Aucun micro trouvé. Branchez-en un et réessayez.",
     blocked_by_embedder: "Cette page n’autorise pas l’accès au micro.",
   },
+  busy: "Vous êtes déjà en appel avec le Dr E dans un autre onglet. Continuez-y, ou terminez d’abord cet appel.",
   stage: { connecting: "Connexion en cours…", ended: "Appel terminé", failed: "Connexion impossible", ready: "Prêt quand vous l’êtes", live: "Dr E, en direct" },
   status: {
     idle: "Prêt", connecting: "Connexion", listening: "À l’écoute", speaking: "Parle",

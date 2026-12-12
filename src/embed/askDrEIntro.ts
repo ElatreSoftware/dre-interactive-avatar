@@ -35,10 +35,27 @@ const FR: AvatarIntroContent & { title: string } = {
   closeLabel: "Fermer",
 };
 
+/** On the library's Investors Corner (/v2/investors/…), questions about its figures instead. */
+const INVESTOR_QUESTIONS = {
+  en: [
+    "What does one existing clinic add in its first year?",
+    "How do the four clinic networks compare in Year 3?",
+    "What is Geneva’s revenue outlook for 2026?",
+  ],
+  fr: [
+    "Que rapporte une clinique existante la première année ?",
+    "Comment se comparent les quatre réseaux de cliniques en Année 3 ?",
+    "Quelles sont les perspectives de chiffre d’affaires de Genève pour 2026 ?",
+  ],
+};
+const isInvestorsPage = (path: string | undefined) => /^\/v2\/investors(\/|$)/.test(path ?? "");
+
 /** The screen before an Ask Dr. E call, for a key whose variables say surface=ask_dr_e; none for any other key. */
 export function askDrEIntro(variables: Record<string, string> | undefined) {
   if (variables?.surface !== "ask_dr_e") return null;
-  return variables.lang === "fr" ? FR : EN;
+  const lang = variables.lang === "fr" ? "fr" : "en";
+  const base = lang === "fr" ? FR : EN;
+  return isInvestorsPage(variables.page_path) ? { ...base, questions: INVESTOR_QUESTIONS[lang] } : base;
 }
 
 /** The SDB Library's night blues in place of the widget's indigo (its Tailwind colours are CSS variables). */

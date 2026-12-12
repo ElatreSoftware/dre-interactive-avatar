@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { useLoungeCopy } from "./copy";
 import type { SnippetIcon } from "./snippets";
 import styles from "./LoungeRest.module.css";
+import { isCallLiveElsewhere } from "@/avatar/oneCall";
 
 /** Dr. E's portrait: what shows until the video below has loaded. */
 const PORTRAIT = "/images/dr-e-portrait.png";
@@ -65,6 +66,10 @@ export function LoungeRest({ onStart, onPermission, error, hasTalked }: LoungeRe
 
   const start = useCallback(async () => {
     setNotice(null);
+    if (isCallLiveElsewhere()) {
+      setNotice(copy.busy);
+      return;
+    }
     setIsRequesting(true);
     try {
       const permission = await requestMicrophoneAccess();

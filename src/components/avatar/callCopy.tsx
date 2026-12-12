@@ -11,7 +11,7 @@ export interface CallCopy {
   tryAgain: string;
   startAgain: string;
   errors: Record<SessionErrorCode, string>;
-  notices: { denied: string; unavailable: string; blocked_by_embedder: string };
+  notices: { denied: string; unavailable: string; blocked_by_embedder: string; busy: string };
   stage: { resize: string; resizeHint: string; minimise: string; minimiseHint: string; close: string; endAndClose: string };
   mini: { mute: string; unmute: string; muteShort: string; unmuteShort: string; expand: string; expandShort: string; endCall: string };
   transcript: {
@@ -50,6 +50,7 @@ export const CALL_COPY_EN: CallCopy = {
     denied: "Microphone access is blocked. Allow it in your browser, then try again.",
     unavailable: "We couldn't find a microphone. Plug one in and try again.",
     blocked_by_embedder: "This page hasn't allowed microphone access for the assistant.",
+    busy: "You're already in a call with Dr. E in another tab. Carry on there, or end that call first.",
   },
   stage: {
     resize: "Resize",
@@ -104,6 +105,7 @@ export const CALL_COPY_FR: CallCopy = {
     denied: "L’accès au micro est bloqué. Autorisez-le dans votre navigateur, puis réessayez.",
     unavailable: "Aucun micro trouvé. Branchez-en un et réessayez.",
     blocked_by_embedder: "Cette page n’autorise pas l’accès au micro pour l’assistant.",
+    busy: "Vous êtes déjà en appel avec le Dr E dans un autre onglet. Continuez-y, ou terminez d’abord cet appel.",
   },
   stage: {
     resize: "Redimensionner",

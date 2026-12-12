@@ -10,6 +10,7 @@ import { AvatarIntro, type AvatarIntroContent } from "./AvatarIntro";
 import { AvatarLauncher } from "./AvatarLauncher";
 import { AvatarMiniStage } from "./AvatarMiniStage";
 import type { DragPhase } from "./usePointerDrag";
+import { holdCallLine, isCallLiveElsewhere } from "@/avatar/oneCall";
 
 export interface InteractiveAvatarProps {
   title?: string;
@@ -96,8 +97,18 @@ export function InteractiveAvatar({
   const [notice, setNotice] = useState<string | null>(null);
   const [isIntroOpen, setIsIntroOpen] = useState(false);
 
+  // While a call is going, other tabs of the site see it (oneCall) and do not start a second one.
+  useEffect(() => {
+    if (!isActive) return;
+    return holdCallLine();
+  }, [isActive]);
+
   const handleStart = useCallback(async (firstMessage?: string) => {
     setNotice(null);
+    if (!isActive && isCallLiveElsewhere()) {
+      setNotice(copy.notices.busy);
+      return;
+    }
     setIsRequesting(true);
     try {
       const permission = await requestMicrophoneAccess();
@@ -113,7 +124,7 @@ export function InteractiveAvatar({
     } finally {
       setIsRequesting(false);
     }
-  }, [autoStart, copy, onOpenChange, onPermission, startSession]);
+  }, [autoStart, copy, isActive, onOpenChange, onPermission, startSession]);
 
   const handleOpen = useCallback(async () => {
     if (!intro) return handleStart();

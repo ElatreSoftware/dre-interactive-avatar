@@ -6,6 +6,7 @@ import { AvatarProvider, useSession, type AvatarConfig } from "@/avatar";
 import { LoungeCallStage } from "@/components/lounge/LoungeCallStage";
 import { LoungeRest } from "@/components/lounge/LoungeRest";
 import { LoungeCopyProvider, loungeCopy, speakerName, useLoungeCopy } from "@/components/lounge/copy";
+import { holdCallLine } from "@/avatar/oneCall";
 
 export interface LoungeAppProps {
   embedKey: string;
@@ -48,7 +49,12 @@ export function LoungeApp({ embedKey, grant, avatarId, parentOrigin, dynamicVari
  * and "Try again" beside them.
  */
 function Lounge({ parentOrigin }: { parentOrigin: string }) {
-  const { error, startSession, stopSession } = useSession();
+  const { error, startSession, stopSession, isActive } = useSession();
+  // While a call is going, other tabs of the site see it (oneCall) and do not start a second one.
+  useEffect(() => {
+    if (!isActive) return;
+    return holdCallLine();
+  }, [isActive]);
   // Who the visitor is talking to. The key's own name is the customer's, not his.
   const speaker = speakerName(useLoungeCopy());
   const [isInCall, setIsInCall] = useState(false);
